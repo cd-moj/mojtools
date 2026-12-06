@@ -833,6 +833,19 @@ aluno lê e o que a validação confere passam todos por aqui. Se você precisa 
 renderizado, é neste arquivo, e a mudança vale para os três de uma vez. Não crie um segundo pandoc por
 fora.
 
+**As imagens saem no tamanho em que aparecem.** Depois do pandoc, o `statement-images.py` reduz cada imagem
+embutida a **2× a largura em que ela aparece** (o atributo `width` do autor, ou a coluna do enunciado quando
+não há largura), com teto de 1600 px. Nunca aumenta; PNG continua PNG e JPEG continua JPEG; GIF, SVG e WebP
+ficam como estão; a imagem só é trocada se ficar menor. Qualquer falha (sem `python3`, sem ImageMagick,
+imagem corrompida) deixa o HTML como o pandoc gerou. Na IX CFP UnB, os enunciados tinham PNGs de 1280 px
+exibidos com 202 px e chegavam a 3,1 MB; reduzidos assim, ficaram 86% menores. `MOJ_STMT_IMG=0` desliga;
+`MOJ_STMT_IMG_FACTOR`, `MOJ_STMT_IMG_MAX` e `MOJ_STMT_IMG_COLUMN` ajustam o fator, o teto e a coluna.
+`statement-images.py --check < enunciado.html` só mede (JSON com o número de imagens e os bytes antes e
+depois). A validação avisa, sem bloquear, o enunciado que passa de 500 KB mesmo depois disso
+(`enunciado-grande(<KB>KB)`) e a imagem de **link externo** (`imagem-externa(<n>)`): o pandoc a baixa ao gerar
+o enunciado, e se o site sair do ar a próxima geração perde a imagem — ponha a imagem no pacote (`docs/`).
+Teste: `make test-images`.
+
 ### `gen-report.sh`: o relatório da submissão
 
 ```

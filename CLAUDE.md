@@ -121,6 +121,17 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   = o HTML servido.** Injeta `<h1 class="moj-title">` do título e remove `% Título` legado. Blocos
   ` ```{.graph} ` (fonte graphviz DOT) viram **SVG inline** via `dot` (lua-filter `graphviz.lua`;
   precisa do `graphviz` na imagem do servidor — degrada p/ código se faltar) — guia `docs/enunciado-grafos.md`.
+  **Imagens no tamanho em que aparecem (06/12/2026; IX CFP UnB: PNG de 1280 px exibido com 202 px, enunciado de
+  3,1 MB, 12 s para abrir no laboratório)**: depois do pandoc, `statement-images.py` (stdlib + `magick`/`convert`)
+  reduz cada `<img src="data:image/png|jpeg…">` a min(natural, 2× a largura exibida — `width`/`style`/proporção do
+  `height`; sem elas, a coluna de 800 px —, 1600 px), mesmo formato (PNG `-depth 8`: o resize do IM7 devolve 16 bits,
+  maior), sem data/texto no PNG (determinístico), `-auto-orient` (foto de celular de pé), densidade (DPI) encolhida na
+  mesma proporção (o caderno mede a figura por ela — por isso `+profile '*'` e não `-strip`, que no IM7 derruba o DPI),
+  chave de dedupe = sha256 da imagem, > 50 MP intocada, troca só se ficar menor (só recomprimir: ≥10%); GIF/SVG/WebP intocados;
+  FAIL-OPEN (sem python3/IM, erro, base64 ruim ⇒ o HTML do pandoc). Cache por imagem em `MOJ_STMT_IMG_CACHE`
+  (o render-statement.sh usa `$TMPDIR/moj-stmt-img`). `MOJ_STMT_IMG=0` desliga. O `validate-problem.sh` avisa (soft)
+  `enunciado-grande(<KB>KB)` (> `STMT_HEAVY_BYTES`, 500 KB, medido DEPOIS da redução) e `imagem-externa(<n>)` (o
+  pandoc baixa o link na geração). Teste: `test-statement-images.sh` (`make test-images`).
 - `gen-problem-json.sh <pkg> [id]` — gera o índice servível do treino
   (`contests/treino/var/jsons/<id>.json`): título + autor (arquivo `author`, verbatim) + TL +
   tags + **coleções** (`.moj-meta.json` `collections` — um problema pode estar em várias; VAZIO = a coleção homônima da org, a MESMA regra do `gen-problem-owners.sh`, desde 25/09/2026) +

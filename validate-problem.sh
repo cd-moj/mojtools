@@ -67,6 +67,11 @@ if [[ -n "$enunf" ]]; then
     html_built=true; add html_builds 1
     # vaza LaTeX de PROSA no HTML? (informativo — math via mathml é OK)
     render_leak="$(printf '%s' "$rendered" | grep -oE '\\(textbf|textit|subsection|section|arquivoProblema|begin\{(itemize|enumerate|center)\}|emph|underline)' | sort -u | tr '\n' ' ')"
+    # ENUNCIADO PESADO (soft, 06/12/2026): medido DEPOIS da redução das imagens (statement-images.py, no
+    # render-statement.sh) — sobra o que ela não resolve (muitas imagens, GIF grande). O aluno baixa isto ao abrir o
+    # problema; na rede de laboratório, 3 MB levaram 12 s (IX CFP UnB)
+    _ebytes="$(printf '%s' "$rendered" | wc -c)"; _ebytes="${_ebytes//[^0-9]/}"
+    (( ${_ebytes:-0} > ${STMT_HEAVY_BYTES:-512000} )) && render_leak="${render_leak}enunciado-grande($(( _ebytes / 1024 ))KB) "
   else
     add html_builds 0 "pandoc não renderizou o enunciado ($efmt)"
   fi
@@ -122,6 +127,17 @@ for _tl in $(stmt_langs_of "$PKG"); do
     [[ -f "$PKG/docs/notes/$_nb.$_tl.md" ]] || render_leak="${render_leak}nota-sem-traducao($_nb,$_tl) "
   done
 done
+# --- aviso SOFT: IMAGEM DE LINK EXTERNO (06/12/2026) — o pandoc a BAIXA ao gerar o enunciado: se o site sair do ar (ou
+# a geração rodar sem rede), a próxima geração perde a imagem. Ponha a imagem no pacote (docs/) e use o caminho relativo.
+_extimg=0
+# (o stmt_file devolve o caminho SEM quebra de linha: o `echo` separa uma tradução da outra)
+for _ef in "$enunf" $(for _l in $(stmt_langs_of "$PKG"); do [[ "$_l" == pt ]] || { stmt_file "$PKG" "$_l"; echo; }; done); do
+  [[ -n "$_ef" && -f "$_ef" ]] || continue
+  _n="$(grep -oiE '!\[[^]]*\]\([[:space:]]*<?https?://|<img[^>]*src[[:space:]]*=[[:space:]]*["'"'"']?https?://' "$_ef" 2>/dev/null | wc -l)"
+  _extimg=$(( _extimg + ${_n//[^0-9]/} ))
+done
+(( _extimg > 0 )) && render_leak="${render_leak}imagem-externa(${_extimg}) "
+
 # --- aviso SOFT (não bloqueia): exemplo embutido no texto -> deve vir da lista de exemplos ---
 # (com SAMPLE=no o texto É o lugar do exemplo: sem aviso)
 # (chaves: sem elas o `||` escapava da condição e um bloco de código avisava mesmo com SAMPLE=no)

@@ -39,6 +39,18 @@ html="$(pandoc -f "$pf" --mathml -s --embed-resources --resource-path="$srcdir" 
   "$(esc < "$rsrc")")"
 [[ "$rsrc" != "$src" ]] && rm -f "$rsrc"
 
+# IMAGENS NO TAMANHO EM QUE APARECEM (06/12/2026; IX CFP UnB: PNG de 1280 px exibido com 202 px, enunciado de 3,1 MB,
+# até 12 s para abrir na rede do laboratório): o --embed-resources embute a imagem do pacote — ou a do link externo, que
+# o pandoc baixa — no tamanho ORIGINAL. O statement-images.py reduz cada uma a 2× a largura exibida (teto 1600 px),
+# mantendo o formato; fail-open: sem python3/convert, ou com qualquer erro, o HTML segue como saiu do pandoc. É aqui,
+# no renderizador único, para o preview, o treino, o contest, o caderno e o relatório receberem o MESMO HTML.
+# MOJ_STMT_IMG=0 desliga. O cache por imagem poupa o `convert` no "Pré-visualizar" repetido.
+if [[ "${MOJ_STMT_IMG:-1}" != 0 && "$html" == *'data:image/'* ]] && command -v python3 >/dev/null 2>&1; then
+  _imgh="$(printf '%s' "$html" | MOJ_STMT_IMG_CACHE="${MOJ_STMT_IMG_CACHE-${TMPDIR:-/tmp}/moj-stmt-img}" \
+           python3 "$SELF/statement-images.py" 2>/dev/null)" && [[ "$_imgh" == *'</html>'* ]] && html="$_imgh"
+  unset _imgh
+fi
+
 th=""; [[ -n "$title" ]] && th="<h1 class=\"moj-title\">$(printf '%s' "$title" | esc)</h1>"
 
 style='<style>body{font-family:system-ui,Arial,sans-serif;max-width:52rem;margin:1rem auto;padding:0 1rem;line-height:1.55;color:#111}.moj-title{margin:.2rem 0 1.1rem}pre{background:#f3f4f6;padding:.6rem;border-radius:6px;overflow:auto;white-space:pre-wrap}.moj-exemplos h2{margin-top:1.2rem}.moj-exemplo{border:1px solid #e5e7eb;border-radius:8px;padding:.2rem .8rem;margin:.6rem 0}.moj-exemplo h3,.moj-exemplo h4{margin:.5rem 0 .2rem}.moj-exemplo-nota{margin:.1rem 0 .5rem;color:#374151}img{max-width:100%}.moj-graph{margin:1rem 0}.moj-graph.center{text-align:center}.moj-graph svg{max-width:100%;height:auto}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:.2rem .5rem}</style>'
