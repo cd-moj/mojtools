@@ -125,7 +125,7 @@ kt_tl_conf(){
       (if ($rt | not) or $side.tl_unified == true then "TLUNIFIED=y" else empty end),
       (if $rt and $side.tl_clock == "cpu" then ($side.wall_tl | num(1; 60; false)) as $w
          | (if $w != null then "WALLTL=\($w)" else empty end) else empty end),
-      (if ($cf | test("^[0-9][0-9.+*/ ()-]*$")) then "TLMOD[calibrafactor]=\"\($cf)\"" else "TLMOD[calibrafactor]=1.35" end),
+      (if ($cf | test("^[0-9.][0-9.+*/ ()-]*$")) then "TLMOD[calibrafactor]=\"\($cf)\"" else "TLMOD[calibrafactor]=1.35" end),
       (if $a != null then "KATTIS_AC_TO_TIME_LIMIT=\($a)" else empty end),
       (if $b != null then "KATTIS_TIME_LIMIT_TO_TLE=\($b)" else empty end),
       (if $r != null then "KATTIS_TIME_RESOLUTION=\($r)" else empty end),

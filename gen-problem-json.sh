@@ -148,7 +148,8 @@ snuma=false; grep -qE '^[[:space:]]*SAMENUMA=["'"'"']?y' "$PKG/conf" 2>/dev/null
 # `source` do build-and-test); ausente = não para (o juiz só para com "y").
 _sw(){ local v; v="$(sed -nE "s/^[[:space:]]*$1=[\"']?([A-Za-z]*).*/\\1/p" "$PKG/conf" 2>/dev/null | tail -1)"; [[ "$v" == y ]] && echo true || echo false; }
 sw_wa="$(_sw STOPWHEN_WA)"; sw_tle="$(_sw STOPWHEN_TLE)"; sw_re="$(_sw STOPWHEN_RE)"
-ntests="$(find "$PKG/tests/input" -maxdepth 1 -type f 2>/dev/null | wc -l)"; ntests="${ntests//[^0-9]/}"; ntests="${ntests:-0}"
+# (entrada em DIRETÓRIO também é um teste — tests/input/<nome>/, lido pelo run.sh do pacote; 08/12/2026)
+ntests="$(find "$PKG/tests/input" -mindepth 1 -maxdepth 1 \( -type f -o -type d \) 2>/dev/null | wc -l)"; ntests="${ntests//[^0-9]/}"; ntests="${ntests:-0}"
 # RELÓGIO do TL (TLCLOCK=wall|cpu, 05/11/2026) e o mínimo do teto de parede (WALLTL, s): a página do problema e a do
 # contest dizem "(CPU)" no TL. Por sed (texto do autor); valor desconhecido = wall, como no juiz.
 tl_clock="$(sed -nE 's/^[[:space:]]*TLCLOCK=["'"'"']?([a-z]*).*/\1/p' "$PKG/conf" 2>/dev/null | tail -1)"

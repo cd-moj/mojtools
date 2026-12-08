@@ -204,10 +204,12 @@ if [[ -d "$PKG/tests/input" ]]; then
     if [[ -f "$PKG/tests/output/$b" ]]; then ((npair++)); else unpaired+="$b "; fi
   done
 fi
-# outputs sem input
+# outputs sem input. A entrada pode ser um DIRETÓRIO (tests/input/<nome>/ com vários arquivos, lido pelo run.sh próprio
+# do pacote — compiladores#analisador-*-pddl, 08/12/2026): o juiz passa o caminho, então o par vale com -e (o -f
+# reprovava "sem par: out:<nome>" um pacote que julga e calibra normalmente)
 if [[ -d "$PKG/tests/output" ]]; then
   for f in "$PKG/tests/output/"*; do [[ -e "$f" ]] || continue; b="$(basename "$f")"
-    [[ -f "$PKG/tests/input/$b" ]] || unpaired+="out:$b "; done
+    [[ -e "$PKG/tests/input/$b" ]] || unpaired+="out:$b "; done
 fi
 nsample=0
 if [[ -d "$PKG/tests/input" ]]; then

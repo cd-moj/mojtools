@@ -16,7 +16,8 @@ Gera um pacote Kattis válido:
   segue o método do TL do pacote (`TLMETHOD`, `cdmoj/docs/PACOTE.md` "Métodos de TL"): com `kattis`,
   `time_multipliers` e `time_resolution` saem dos `KATTIS_*` e o Kattis infere o `time_limit` das
   submissions (a spec prefere assim); com `moj` (o de sempre), o `calibrafactor` vira o
-  `ac_to_time_limit`. Nos dois, o TL FIXADO pelo autor (`TLOVERRIDE[default]`) é o `time_limit` — e,
+  `ac_to_time_limit` — só o número simples: o `"A + B"` (TL = A + B × W) não tem equivalente e sai sem ele (até
+  08/12/2026 o export SOMAVA as parcelas), e a volta (`import.sh`) devolve o texto como veio, com ponto inicial. Nos dois, o TL FIXADO pelo autor (`TLOVERRIDE[default]`) é o `time_limit` — e,
   se não for múltiplo da resolução, ela vira 0.01 (o TL do autor não muda).
 - `statement/problem.<lang>.md` — `docs/enunciado.md` (ou org/tex → md via pandoc).
 - `data/sample` + `data/secret` — `tests/input|output` → `N.in`/`N.ans` (promove o 1º caso a

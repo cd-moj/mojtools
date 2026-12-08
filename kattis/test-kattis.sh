@@ -60,6 +60,18 @@ bash "$MT/kattis/import.sh" "$W/out2" "$W/back2" >/dev/null 2>&1
 DBG="$(cat "$W/back2/conf")"
 ck "ida e volta MOJ: sem TLMETHOD, calibrafactor do sidecar, sem KATTIS_*" '! grep -q "^TLMETHOD" "$W/back2/conf" && grep -qx "TLMOD\[calibrafactor\]=\"1.5\"" "$W/back2/conf" && ! grep -q "^KATTIS_" "$W/back2/conf"'
 ck "ida e volta MOJ na parede: sem TLCLOCK nem WALLTL" '! grep -q "^TLCLOCK" "$W/back2/conf" && ! grep -q "^WALLTL" "$W/back2/conf"'
+# fator "A + B" (08/12/2026, migração do acervo do ribas.admin): o TL é A + B × W + 0,02 — o Kattis não tem equivalente
+# (o ac_to_time_limit multiplica), então o export o OMITE em vez de somar A+B; e a volta devolve o texto como veio,
+# com o ponto inicial (`.05`) e o espaço (antes: o `^[0-9]` da regex o trocava por 1,35)
+for cf in '.05 + 1' '.05+1' '2 + 0.5'; do
+  printf 'TLMOD[calibrafactor]="%s"\nULIMITS[-u]=10000\n' "$cf" > "$P/conf"; rm -rf "$W/out3" "$W/back3"
+  bash "$MT/kattis/export.sh" "$P" "repo#pp" "$W/out3" >/dev/null 2>&1
+  DBG="$(y "$W/out3/problem.yaml" | jq -c .limits)"
+  ck "\"$cf\": export sem ac_to_time_limit (A+B não é multiplicador)" '[[ "$(jq -r ".time_multipliers.ac_to_time_limit // \"-\"" <<<"$DBG")" == - ]]'
+  bash "$MT/kattis/import.sh" "$W/out3" "$W/back3" >/dev/null 2>&1
+  DBG="$(grep calibrafactor "$W/back3/conf")"
+  ck "\"$cf\": a volta devolve o fator como veio" '[[ "$DBG" == "TLMOD[calibrafactor]=\"$cf\"" ]]'
+done
 ck "ida e volta de um MOJ por linguagem: sem TLUNIFIED" '! grep -q "^TLUNIFIED" "$W/back2/conf"'
 
 echo "== ida e volta com o relógio de CPU (TLCLOCK=cpu, WALLTL) =="

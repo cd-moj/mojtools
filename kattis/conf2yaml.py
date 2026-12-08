@@ -66,9 +66,10 @@ else:
         limits["time_resolution"] = 0.01
     cf = (d.get("calibrafactor") or "").strip()
     if cf:
-        # só se for número simples (o "0.2+1.5" do bc não tem equivalente); senão omite (default 2.0)
+        # só se for número simples (o "0.2+1.5" do bc = 0,2 + 1,5 × W não tem equivalente); senão omite (default 2.0).
+        # Até 08/12/2026 o eval SOMAVA as parcelas: ".05 + 1" saía ac_to_time_limit 1,05
         try:
-            v = float(eval(cf, {"__builtins__": {}})) if re.fullmatch(r"[0-9.+\-*/() ]+", cf) else None
+            v = float(cf) if re.fullmatch(r"[0-9]*\.?[0-9]+", cf) else None
             if v and v >= 1:
                 limits.setdefault("time_multipliers", {})["ac_to_time_limit"] = v
         except Exception:

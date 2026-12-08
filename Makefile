@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-images test-parallel test-score test-final-loop test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-images test-parallel test-score test-final-loop test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -110,6 +110,11 @@ test-tl-methods:
 ##                 (Interaction/Interacción), que vale pelo par no problema interativo; SAMPLE=no não dispensa
 test-sections:
 	@bash test-statement-sections.sh
+
+## test-dir-tests — teste com a ENTRADA EM DIRETÓRIO (tests/input/<nome>/ lido pelo run.sh do pacote, 08/12/2026): o par
+##                  diretório × saída passa no validate, o gen-problem-json o conta, o tl-checksum vê o conteúdo
+test-dir-tests:
+	@bash test-dir-tests.sh
 
 ## test-images — as imagens do enunciado no tamanho em que aparecem (statement-images.py, 06/12/2026): 2× a largura
 ##               exibida, teto 1600 px, mesmo formato, nunca aumenta, fail-open; e os avisos enunciado-grande/imagem-externa

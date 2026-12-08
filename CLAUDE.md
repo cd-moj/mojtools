@@ -151,7 +151,11 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   `interativo-sem-secao-interacao` (há `scripts/arbitro.*`) e `secao-interacao-sem-arbitro`. Variantes acentuadas à
   mão no regex (`RX_INT`): a imagem roda em POSIX. Teste: `test-statement-sections.sh` (`make test-sections`). Cada
   tradução ganha `html_builds_<lang>`/`secao_*_<lang>` HARD e o aviso soft `nota-sem-traducao(<sample>,<lang>)`.
-  Avisos *soft* em `render_warnings` (ex.: exemplo embutido no texto).
+  Avisos *soft* em `render_warnings` (ex.: exemplo embutido no texto). O par de testes (`tests_paired`) aceita a
+  entrada em DIRETÓRIO (`tests/input/<nome>/` + `tests/output/<nome>`, lido pelo `run.sh` do pacote — PDDL/SAS,
+  08/12/2026): confere com `-e`, e o `gen-problem-json.sh` conta o diretório em `tests` (antes: "sem par: out:<nome>"
+  e 0 testes). O juiz (`for INPUT in tests/input/*`) e o `tl-checksum.sh` (`find -type f`) sempre os viram. Teste:
+  `make test-dir-tests`.
   Se passar, chama `gen-problem-json.sh`.
 - **Transporte de `scripts/`**: o `moj push`/`clone` fazem round-trip COMPLETO da correção
   especial (conteúdo+`+x`+symlinks, campo `scripts_files` da API) — `moj upload <id> <dir>`
