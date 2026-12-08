@@ -645,7 +645,7 @@ cage-run.sh -d <dir> -i <entrada> -o <saída> -s <log-stderr> -t <log-tempo> -r 
 | `-T` | tempo-limite duro de parede (maior que o do problema, é uma rede de segurança). Com a variável `MOJ_CAGE_CPUSEC=<s>`, cada processo da jaula também tem um teto de CPU (`ulimit -t`; o relógio de CPU, `TLCLOCK=cpu`) |
 | `-M` | limite de memória, em MB |
 | `-R` | a raiz do sistema de arquivos da jaula (o rootfs). Também vem da variável `CAGE_ROOT` |
-| `-b` | um bind extra para dentro da jaula (usado pelos `prep.sh` das linguagens) |
+| `-b` | um bind extra para dentro da jaula (usado pelos `prep.sh` das linguagens e dos pacotes). Com rootfs, um caminho que ela não tem (ex.: `/home/moj/rootfs-extras`) ganha um tmpfs no ancestral, que devolve o que a rootfs tinha ali e volta a ser somente leitura (ver `SANDBOX.md`) |
 | `-C` | lista de CPUs (formato do `taskset`: `0,1` ou `4-7`) onde a jaula roda **pinada** (`taskset -c` antes do `bwrap`, só sem root). É como cada teste recebe o seu grupo de k CPUs; dentro da jaula `nproc` = k |
 | `-S` / `-U` | fixa CPU e usuário (só como root; os dois têm que vir juntos — e aí o `-C` é ignorado) |
 
@@ -1056,7 +1056,8 @@ threads que só se revezam.
 
 Opcional. É carregado **no host**, fora da jaula, antes de compilar. Só serve para duas coisas: copiar
 um arquivo para o diretório de trabalho, e acrescentar um bind à jaula
-(`EXTRABINDINGS+=" -b /opt/kotlin"`). Precisa do bit de execução, e **nunca** deve chamar `exit` (use
+(`EXTRABINDINGS+=" -b /opt/kotlin"`; o caminho pode nem existir na rootfs — `-b /home/moj/rootfs-extras/planners`, as
+camadas extras do juiz —, desde que exista no host). Precisa do bit de execução, e **nunca** deve chamar `exit` (use
 `return`), porque ele é carregado, não executado.
 
 ### `lang/compare.sh`

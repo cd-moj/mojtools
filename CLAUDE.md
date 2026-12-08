@@ -17,7 +17,14 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   **/etc entra INTEIRO da raiz escolhida, com MÁSCARAS** (shadow/sudoers/ssh/… zerados; passwd/
   group sintéticos nos DOIS modos) — `prep.sh` NÃO binda nada de /etc (só /opt/kotlin, /opt/mdyalog,
   /var/lib/ghc); ver SANDBOX.md. Antes de prova hostil, rode **`stress-cage.sh`** num juiz real
-  (ver `SANDBOX.md` §Hardening).
+  (ver `SANDBOX.md` §Hardening). **`-b` de caminho que a ROOTFS não tem** (08/12/2026; `~/rootfs-extras` do juiz, os
+  `compiladores#*-sas`: "Can't mkdir parents … Read-only file system"): `cage_extra_mounts` põe `--tmpfs` no ancestral mais
+  fundo que a rootfs tem, DEVOLVE o que ela tinha ali (`--ro-bind`/`--symlink` por entrada — a `ubuntu:24.04` traz
+  `/home/ubuntu`; o tmpfs nunca esconde nada) e fecha com `--remount-ro`; fora disso (raiz, symlink, ilegível, nome com
+  espaço/curinga, > `CAGE_EXTRA_MAX`, e o que a jaula já monta: /tmp /var/tmp /run /proc /dev) avisa e não mexe. Sem
+  `CAGE_ROOT` ou com o caminho na rootfs, o argv é o de sempre byte a byte. `Can't find source path` = camada não
+  provisionada no HOST (nada a ver com isto). Testes: `test-cage-extras.sh` (bwrap falso; `CAGE_LIB_ONLY=1` sourceia só
+  a função) e, num juiz, `test-cage-extras-real.sh` (bwrap de verdade).
 - `build-and-test.sh <lang> <sol> <pkg> [y]` — compila + roda contra os testes; o veredicto é a
   **última linha** da saída (`FINALRESP`, ex.: `Accepted,100p` — nome + score embutido). Usa
   `lang/<lang>/run.sh` (um por linguagem, mesmo contrato). Além do stdout, grava `report.env`

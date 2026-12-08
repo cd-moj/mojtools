@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-images test-parallel test-score test-final-loop test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-images test-parallel test-score test-final-loop test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -115,6 +115,12 @@ test-sections:
 ##                  diretório × saída passa no validate, o gen-problem-json o conta, o tl-checksum vê o conteúdo
 test-dir-tests:
 	@bash test-dir-tests.sh
+
+## test-cage-extras — `-b` de um caminho que a rootfs não tem (cage_extra_mounts, 08/12/2026): tmpfs no ancestral, o que
+##                    a rootfs tinha volta, --remount-ro; bwrap FALSO (a ordem). Num juiz, com bwrap de verdade:
+##                    CAGE_ROOT=<rootfs> bash test-cage-extras-real.sh
+test-cage-extras:
+	@bash test-cage-extras.sh
 
 ## test-images — as imagens do enunciado no tamanho em que aparecem (statement-images.py, 06/12/2026): 2× a largura
 ##               exibida, teto 1600 px, mesmo formato, nunca aumenta, fail-open; e os avisos enunciado-grande/imagem-externa

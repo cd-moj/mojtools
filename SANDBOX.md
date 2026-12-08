@@ -27,6 +27,19 @@ de sistema do rootfs. Assim toolchains acham o que precisam (`alternatives`, `ld
 de bug "Can't mkdir /etc/... (read-only)" (mountpoint inexistente na outra raiz) morreu. Os
 `prep.sh` só bindam o que NÃO é /etc (`/opt/kotlin`, `/opt/mdyalog`, `/var/lib/ghc`).
 
+**`-b` de um caminho que a rootfs NÃO tem** (08/12/2026; as camadas extras do juiz, `~/rootfs-extras`, que o
+`prep.sh` de um pacote binda com `-b /home/moj/rootfs-extras[/planners]`): com a rootfs em `--ro-bind … /` o bwrap
+não cria o ponto de montagem ("Can't mkdir parents … Read-only file system" — os `compiladores#*-sas` davam
+Compilation Error em toda solução). O `cage-run.sh` (`cage_extra_mounts`) monta um `--tmpfs` no ancestral mais fundo
+que a rootfs tem (nunca a raiz), **devolve o que a rootfs tinha ali** entrada por entrada (`--ro-bind`, ou `--symlink`
+com o mesmo alvo — a `ubuntu:24.04` traz `/home/ubuntu`), o bwrap cria o resto do caminho no tmpfs, e no fim o
+ancestral volta a ser somente leitura (`--remount-ro`). Não atua: sem `CAGE_ROOT`; com o caminho presente na rootfs; sob
+o que a jaula já monta (`/tmp`, `/var/tmp`, `/run`, `/proc`, `/dev`); e quando não dá para devolver tudo — a raiz,
+ancestral symlink/ilegível, nome com espaço ou curinga (o argv do bwrap é montado por espaço), mais de
+`CAGE_EXTRA_MAX` (64) entradas —, caso em que avisa no stderr e o bind falha como antes. O `bwrap: Can't find source
+path …` é OUTRA coisa: o diretório não existe no HOST do juiz (camada não provisionada). Testes: `test-cage-extras.sh`
+(ordem dos argumentos, bwrap falso) e, num juiz, `CAGE_ROOT=<rootfs> bash test-cage-extras-real.sh` (bwrap de verdade).
+
 ## Como escolher a raiz
 
 | Onde | Como | Efeito |

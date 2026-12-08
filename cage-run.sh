@@ -62,6 +62,55 @@ Usage: $0 <options>
 EOF
 }
 
+# cage_extra_mounts <rootfs> <destino>… — BIND DO HOST num caminho que NÃO existe na rootfs (as "camadas extras" do
+# judge/README, `~/rootfs-extras`, que o prep.sh de um pacote binda com `-b /home/moj/rootfs-extras[/planners]`;
+# 08/12/2026: os compiladores#*-sas davam Compilation Error em toda solução — "Can't mkdir parents … Read-only file
+# system"). A raiz da jaula é a rootfs em `--ro-bind … /` e o bwrap não cria o ponto de montagem num fs somente leitura.
+# Conserto: um tmpfs no ancestral MAIS FUNDO que existe na rootfs (nunca a raiz), onde o bwrap cria o resto do caminho.
+# O tmpfs não pode ESCONDER nada: o que a rootfs tinha ali volta, entrada por entrada (`--ro-bind`, ou `--symlink` com o
+# mesmo alvo — a `ubuntu:24.04` traz /home/ubuntu); depois dos binds o ancestral volta a ser somente leitura
+# (`--remount-ro`, que não é recursivo). Ecoa, na ordem em que vão ao bwrap: "tmpfs <anc>", "bind <src> <dst>",
+# "symlink <alvo> <dst>" — e "skip <destino> <anc> <motivo>" quando não dá (o bind falha como antes, agora com aviso):
+# a raiz, ancestral que é symlink ou que não se lê, nome que não atravessa o argv montado por espaço (o $ROOTBINDS vai
+# sem aspas: espaço ou curinga), ou mais de CAGE_EXTRA_MAX (64) entradas.
+cage_extra_mounts(){
+  local root="$1" d a e t n why; shift; local -A seen=(); local -a ents
+  for d in "$@"; do
+    while [[ "$d" == */ && "$d" != / ]]; do d="${d%/}"; done
+    [[ "$d" == /?* ]] || continue
+    # o que a própria jaula monta (tmpfs graváveis, proc, dev) já aceita o ponto de montagem — e um tmpfs nosso por cima
+    # deixaria o /tmp somente leitura
+    case "$d" in /tmp|/tmp/*|/var/tmp|/var/tmp/*|/run|/run/*|/proc|/proc/*|/dev|/dev/*) continue;; esac
+    [[ -e "$root$d" || -L "$root$d" ]] && continue
+    a="$d"
+    while :; do a="${a%/*}"; [[ -n "$a" ]] || a=/; [[ "$a" == / || -e "$root$a" || -L "$root$a" ]] && break; done
+    [[ -n "${seen[$a]:-}" ]] && continue
+    why=""
+    if [[ "$a" == / ]]; then why=raiz
+    elif [[ -L "$root$a" || ! -d "$root$a" ]]; then why=nao-diretorio
+    elif [[ ! "$a" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then why=nome
+    elif ! n="$(ls -A "$root$a" 2>/dev/null)" || [[ ! -r "$root$a" || ! -x "$root$a" ]]; then why=ilegivel
+    else
+      ents=(); [[ -n "$n" ]] && mapfile -t ents <<<"$n"
+      if (( ${#ents[@]} > ${CAGE_EXTRA_MAX:-64} )); then why=entradas
+      else
+        for e in "${ents[@]}"; do
+          [[ "$e" =~ ^[A-Za-z0-9._+@-]+$ && ( -e "$root$a/$e" || -L "$root$a/$e" ) ]] || { why=nome; break; }
+          if [[ -L "$root$a/$e" ]]; then t="$(readlink "$root$a/$e")"; [[ "$t" =~ ^[A-Za-z0-9._/+@-]+$ ]] || { why=nome; break; }; fi
+        done
+      fi
+    fi
+    if [[ -n "$why" ]]; then echo "skip $d $a $why"; continue; fi
+    seen[$a]=1; echo "tmpfs $a"
+    for e in "${ents[@]}"; do
+      if [[ -L "$root$a/$e" ]]; then echo "symlink $(readlink "$root$a/$e") $a/$e"
+      else echo "bind $root$a/$e $a/$e"; fi
+    done
+  done
+}
+# teste da função sem rodar nada (test-cage-extras.sh)
+if [[ "${CAGE_LIB_ONLY:-}" == 1 ]]; then return 0 2>/dev/null || exit 0; fi
+
 TEMP=$(getopt -a -o 'hd:i:o:s:t:r:T:B:w:S:U:M:b:R:C:' -l 'bind:,memlimit:,shield-cpu:,shield-user:,rw-dir:,help,directory:,input-file:,output-file:,stderr-log-file:,time-log-file:,run-script-file:,time-limit:,bwrap-time-file:,cage-root:,cpus:' -n "$0" -- "$@")
 
 eval set -- "$TEMP"
@@ -71,6 +120,7 @@ declare -a missingparam
 missingparam=(--directory --input-file --output-file --stderr-log-file --time-log-file --run-script-file --time-limit --bwrap-time-file)
 
 BWRAPPARAM=
+XBDIRS=(); XREMOUNT=""   # destinos de -b (p/ o cage_extra_mounts) e os --remount-ro que vão depois dos binds
 while [[ "$1" != "--" ]]; do
   case "$1" in
     '-S'|'--shield-cpu')
@@ -118,6 +168,7 @@ while [[ "$1" != "--" ]]; do
       else
         BWRAPPARAM+=" --ro-bind $DIR $DIR"
       fi
+      XBDIRS+=("$DIR")
       continue
     ;;
     '-i'|'--input-file')
@@ -317,6 +368,17 @@ if [[ -n "$CAGEROOT" ]]; then
   # exists"). proc/dev sobrepostos.
   ROOTBINDS="--ro-bind $CAGEROOT / --proc /proc --dev /dev --tmpfs /tmp --tmpfs /var/tmp --tmpfs /run --dir /run/user/$(id -u)"
   ETCSRC="$CAGEROOT"
+  # -b de caminho que a rootfs não tem: tmpfs no ancestral vazio ANTES dos binds (ver cage_extra_mounts)
+  if (( ${#XBDIRS[@]} )); then
+    while read -r _k _a _b _c; do
+      case "$_k" in
+        tmpfs)   ROOTBINDS+=" --tmpfs $_a"; XREMOUNT+=" --remount-ro $_a";;
+        bind)    ROOTBINDS+=" --ro-bind $_a $_b";;
+        symlink) ROOTBINDS+=" --symlink $_a $_b";;
+        skip)    echo "cage-run: -b $_a: não existe na rootfs ($CAGEROOT) e não dá p/ montar um tmpfs em $_b ($_c) — crie o ponto de montagem na sysroot" >&2;;
+      esac
+    done < <(cage_extra_mounts "$CAGEROOT" "${XBDIRS[@]}")
+  fi
 else
   # raiz do host: /etc entra INTEIRO (ro) — toolchains precisam de muito mais que fragmentos
   # (alternatives, ld.so.conf.d, java.security, mono, fpc.cfg, localtime, …) e binds pontuais
@@ -381,7 +443,7 @@ fi
   $PASSWDBINDS $ETCMASKS \
   --ro-bind $RUNSCRIPTFILE /tmp/script\
   --bind $TIMELOG /tmp/timelog\
-  --bind $STDERRLOG /tmp/stderrlog $BWRAPPARAM\
+  --bind $STDERRLOG /tmp/stderrlog $BWRAPPARAM $XREMOUNT\
   --uid 65534 \
   --gid 65534 \
   /usr/bin/time -f "real %e\nuser %U\nsys %S\nres %M\ncpu %P" -o /tmp/timelog timeout $TLE /tmp/script) \
