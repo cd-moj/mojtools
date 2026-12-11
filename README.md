@@ -1160,7 +1160,7 @@ juiz.
 make check          # bash -n em todos os .sh
 ```
 
-Licença: GPLv3 ou posterior. Ver [LICENSE](LICENSE).
+Licença: GNU General Public License, versão 2 (GPL-2.0-only). O texto completo está em [LICENSE](LICENSE).
 
 ### Exemplos como dado
 
