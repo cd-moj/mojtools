@@ -196,8 +196,10 @@ EOF
 ```
 
 Ponha uma solução `good` **em cada linguagem que você quer liberar para o aluno**. O tempo-limite é
-calibrado por linguagem, e linguagem sem solução `good` aceita não ganha tempo-limite, ou seja, o
-aluno não consegue usá-la.
+calibrado por linguagem, e linguagem sem solução `good` aceita não ganha tempo-limite próprio: o aluno
+ainda envia nela, mas o `build-and-test.sh` a julga pelo `TL[default]`, que o `calibreitor.sh` grava como o
+MENOR entre as linguagens calibradas (com `TLUNIFIED=y`, o único) — TLE injusto para a linguagem mais
+lenta. Detalhes: `cdmoj/docs/PACOTE.md`.
 
 ### Passo 6: escrever o `conf`
 
