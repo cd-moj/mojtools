@@ -58,8 +58,9 @@ SOLDIRS=(sols/good)
   # testes (entrada + saída esperada + grupos do score) + soluções "good".
   # Em tests/output, arquivo VAZIO ≡ AUSENTE (find -size +0c): interativo puro não tem
   # saída esperada (o árbitro corrige) e um push que materializasse outputs vazios mudava
-  # o hash ⇒ recalibração espúria eterna. Vazio não muda veredicto nem TL de ninguém:
-  # p/ quem compara com diff, expected vazio ausente e presente são o mesmo julgamento.
+  # o hash ⇒ recalibração espúria eterna. Vazio não muda veredicto nem TL de ninguém: o build-and-test
+  # compara a saída esperada AUSENTE como VAZIA (16/12/2026 — antes dava Judge Error, e o juiz que tinha
+  # no cache o pacote sem o arquivo não via o conserto: a versão era a mesma). Mexeu numa, mexa na outra.
   for d in tests/input tests/output tests/score "${SOLDIRS[@]}"; do
     if [[ -f "$pkg/$d" ]]; then   # tests/score é ARQUIVO
       printf '=%s\n' "$d"; cat "$pkg/$d"; printf '\n'; continue

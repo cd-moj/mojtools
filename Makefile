@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-images test-parallel test-score test-final-loop test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -69,6 +69,16 @@ test-score:
 ##                   (build-and-test real, cage-run FALSO)
 test-final-loop:
 	@bash test-final-loop.sh
+
+## test-missing-output — saída esperada AUSENTE = VAZIA no compare (16/12/2026): o mesmo julgamento do arquivo vazio,
+##                       nunca Judge Error; aviso no run-trace (build-and-test real, cage-run FALSO)
+test-missing-output:
+	@bash test-missing-output.sh
+
+## test-spim-ascii — fonte .spim chega à jaula só com ASCII (16/12/2026): cada byte ≥0x80 da CÓPIA vira "?" (o spim
+##                   8.0 trava com acento UTF-8); o arquivo do aluno e as outras linguagens ficam intactos
+test-spim-ascii:
+	@bash test-spim-ascii.sh
 
 ## test-mle — morte por memória vira MLE (oom_kill do memory.events; RSS sem ele), TLE vence, STOPWHEN_RE para no
 ##            MLE (build-and-test real, cage-run FALSO)

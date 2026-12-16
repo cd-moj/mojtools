@@ -179,6 +179,20 @@ else
   cp "$SRCCODE" $workdir/
 fi
 
+# SPIM: o spim 8.0 da rootfs (Ubuntu noble) TRAVA com dois ou mais bytes ≥0x80 seguidos no fonte — todo acento UTF-8,
+# em comentário ou em string — em qualquer locale (sondado num juiz em 16/12/2026: C.UTF-8, LC_ALL=C e sem locale
+# travam igual; o escape octal do spim 8.0 também não preserva o byte). A cópia de trabalho troca cada byte ≥0x80 por
+# "?" (decisão do Ribas): acento em comentário deixa de travar, string acentuada vira resposta errada em vez de TLE
+# no teto. Aqui, e não no lang/spim/, para valer também no pacote com scripts/spim/ próprio. O arquivo do aluno não muda.
+if [[ "$LANGUAGE" == spim ]]; then
+  _spim_src="$workdir/$(basename "$SRCCODE")"
+  _spim_hi="$(LC_ALL=C tr -d '\000-\177' < "$_spim_src" | wc -c)"
+  if (( _spim_hi > 0 )); then
+    LC_ALL=C tr '\200-\377' '?' < "$_spim_src" > "$_spim_src.ascii" && mv -f "$_spim_src.ascii" "$_spim_src"
+    LOG "  - AVISO: $_spim_hi byte(s) fora do ASCII no fonte trocados por '?' (o spim 8.0 trava com acento)"
+  fi
+fi
+
 declare -a BIN
 
 declare -A ULIMITS
@@ -669,7 +683,17 @@ _verdict_for() {
     _V=RE_NZEC
   else
     if [[ -z "$_CMP" ]]; then
-      $LANGCOMPARE $workdirbase/$FILE-team_output $PROBLEMTEMPLATEDIR/tests/output/$FILE $INPUT &> "$cmpf"
+      # saída esperada AUSENTE = VAZIA (16/12/2026): é o que o carimbo do pacote sempre supôs (tl-checksum.sh: em
+      # tests/output, vazio ≡ ausente). O compare saía 43 (Judge Error) e o juiz que tinha no cache o pacote SEM o
+      # arquivo seguia dando UE depois do conserto, porque a versão do pacote era a mesma (o `xor` perdeu a saída vazia
+      # do teste N=0 num push). O validador segue reprovando teste sem par. Arquivo REGULAR vazio, não /dev/null: um
+      # compare.sh de pacote pode testar `-f "$2"`.
+      local _exp="$PROBLEMTEMPLATEDIR/tests/output/$FILE"
+      if [[ ! -e "$_exp" ]]; then
+        _exp="$workdirbase/.expected-empty"; : > "$_exp"
+        LOG "AVISO: sem tests/output/$FILE — comparando com a saída esperada VAZIA"
+      fi
+      $LANGCOMPARE $workdirbase/$FILE-team_output "$_exp" $INPUT &> "$cmpf"
       _CMP=$?
     fi
     if (( _CMP == 4 )); then _V=AC

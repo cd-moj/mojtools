@@ -71,6 +71,16 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   tolerância: azul (≤ TL), amarelo (acima do TL e não-TLE = passou pela tolerância, `TL_DRIFT` do
   `report.env`), cor de TLE (estourou) — nunca o vermelho do WA (um AC na tolerância saía vermelho, relato do
   Daniel Saad 24/09/2026). Teste: `cdmoj/server/test/smoke-report-timing.sh`.
+- **Saída esperada AUSENTE = VAZIA** no `build-and-test.sh` (16/12/2026): o compare recebe um arquivo regular vazio
+  (`$workdirbase/.expected-empty`, aviso no run-trace) — a MESMA equivalência do `tl-checksum.sh` (`-size +0c` em
+  `tests/output`). Antes dava Judge Error (compare 43) e o juiz com o pacote sem o arquivo no cache não via o conserto
+  (versão igual). Mexeu numa, mexa na outra. Teste: `test-missing-output.sh` (`make test-missing-output`).
+- **Fonte SPIM só com ASCII** no `build-and-test.sh` (16/12/2026, decisão do Ribas): o spim 8.0 da rootfs (Ubuntu
+  noble) TRAVA (TLE no teto) com dois ou mais bytes ≥0x80 seguidos — todo acento UTF-8, em comentário ou string — em
+  QUALQUER locale (sondado no goiabada; `LC_ALL` não conserta; o escape octal dele não preserva o byte; um byte isolado
+  não trava). A CÓPIA de trabalho troca cada byte ≥0x80 por `?` (aviso no run-trace) — no build-and-test, não no
+  `lang/spim/`, p/ valer no pacote com `scripts/spim/` próprio. String acentuada vira WA em vez de TLE. Spim novo na
+  rootfs foi a alternativa NÃO escolhida (não provada). Teste: `test-spim-ascii.sh` (`make test-spim-ascii`).
 - **Tolerância (drift)** no `build-and-test.sh`: `TLMOD[<lang>.drift]` › `TLMOD[default.drift]` (toda
   linguagem sem a sua — pedido do Ribas) › 0, resolvida UMA vez em `TLDRIFT` (valor não-numérico = 0) e
   gravada de volta em `TLMOD[<lang>.drift]`; TLE só quando `tempo − TL > TLDRIFT`. O servidor espelha a regra
