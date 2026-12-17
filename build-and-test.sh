@@ -51,6 +51,7 @@ function write_report_env()
       printf 'WALLCAP=%q\n'          "${WALLCAP:-}"
       printf 'TL_CPU_SOURCE=%q\n'    "${TL_CPU_SOURCE:-}"   # cgroup (exato) | timelog (sem os filhos órfãos)
     fi
+    printf 'COMPARE_KIND=%q\n'       "${COMPARE_KIND:-}"        # diff | checker | interactive | custom (vazio = compilação)
     printf 'VERDICT_RULE=%q\n'       "${VERDICT_RULE:-worst}"   # worst | first (MOJ_VERDICT_RULE do job)
     printf 'FIRST_FAIL=%q\n'         "${FIRST_FAIL:-}"          # o 1º teste que falhou na ordem julgada
     printf 'SMALLRESP=%q\n'          "${SMALLRESP:-}"
@@ -418,6 +419,21 @@ LANGCOMPARE=$PROBLEMLANGUAGEDIR/compare.sh
 [[ ! -e "$LANGCOMPARE" ]] && LANGCOMPARE=$DEFAULTLANGUAGEDIR/compare.sh
 [[ ! -e "$LANGCOMPARE" ]] && LANGCOMPARE=$(realpath lang/compare.sh)
 #LANGCOMPARE=$(realpath $LANGCOMPARE)
+
+# TIPO DA COMPARAÇÃO, p/ o report.html (17/12/2026; pedido do Daniel Saad: com checker o log só mostrava a mensagem
+# dele): diff = o compare do BOCA (o nosso ou uma cópia dele no pacote) · checker = testlib (checker-bridge) ·
+# interactive = árbitro (o team_output é a linha de resultado dele, não a saída do jogador) · custom = compare próprio
+# do pacote. Decide só o rótulo do painel e se o report mostra as saídas — o veredicto não muda.
+if [[ -n "$(find "$PROBLEMTEMPLATEDIR/scripts" -maxdepth 1 -name 'arbitro*' -print -quit 2>/dev/null)" ]] \
+   || grep -qs 'interactive/compare' "$LANGCOMPARE"; then
+  COMPARE_KIND=interactive
+elif [[ -f "$PROBLEMTEMPLATEDIR/scripts/checker.cpp" ]] || grep -qs 'checker-bridge' "$LANGCOMPARE"; then
+  COMPARE_KIND=checker
+elif [[ "$LANGCOMPARE" -ef "$SELFDIR/lang/compare.sh" ]] || grep -qs 'files dont match - see output' "$LANGCOMPARE"; then
+  COMPARE_KIND=diff
+else
+  COMPARE_KIND=custom
+fi
 
 #[[ -e "$PROBLEMTEMPLATEDIR/scripts/$LANGUAGE/compare.sh" ]] && LANGCOMPARE="$PROBLEMTEMPLATEDIR/scripts/$LANGUAGE/compare.sh"
 

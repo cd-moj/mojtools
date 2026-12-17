@@ -32,6 +32,7 @@ RUNALL="" NPROCINFO="" CPUNEEDEDINFO="" CPUGROUPSINFO="" REPORTMODE="normal" TOO
 VERDICT_CANON="" SCORE="" SCORE_MAX="" SCORE_KIND="" SCORE_GROUPS="" TL_DRIFT="" TL_METHOD=""
 VERDICT_RULE="" FIRST_FAIL=""   # regra do veredicto (MOJ_VERDICT_RULE): first = o do 1º teste que falhou
 TL_CLOCK="" WALLCAP="" TL_UNIFIED=""   # relógio do TL / TL único (TLCLOCK=cpu no conf): vazio = parede, o report.env de sempre
+COMPARE_KIND=""   # diff | checker | interactive | custom (build-and-test.sh); vazio = report.env antigo: o painel de sempre
 [[ -e "$wb/report.env" ]] && source "$wb/report.env"
 # tolerância (drift) acima do TL antes de TLE (build-and-test.sh: TLMOD[<lang>.drift] › TLMOD[default.drift]).
 # Vazio = report.env de um build-and-test antigo: sem o valor, mas o amarelo segue valendo pelo veredicto.
@@ -40,6 +41,10 @@ TL_CLOCK="" WALLCAP="" TL_UNIFIED=""   # relógio do TL / TL único (TLCLOCK=cpu
 # linhas não bastava: uma linha de 1,2 MB entrava inteira e havia report de 17 MB (LATAM 2026:
 # 38 GB de mojlog). 64 KB por bloco preserva o que o time precisa ler; o resto vira o aviso.
 : "${REPORT_MAX_BYTES:=65536}"
+# SAÍDA DO PROGRAMA × SAÍDA ESPERADA (17/12/2026; pedido do Daniel Saad: com checker o log só trazia a mensagem dele).
+# Teto menor que o dos outros blocos e só nos primeiros N testes que falharam: é o bloco que mais cresce (um WA em
+# 200 testes dobrava o report) e quem lê precisa do começo, não da saída inteira.
+: "${REPORT_OUT_MAX_BYTES:=16384}" "${REPORT_OUT_MAX_LINES:=100}" "${REPORT_OUT_MAX_TESTS:=20}"
 
 declare -A VERDICT
 [[ -e "$wb/log.verdictall" ]] && source "$wb/log.verdictall"
@@ -108,15 +113,24 @@ pct_of(){ local t="$1" tl="${TL_LANG:-1}"; [[ -z "$t" ]] && { echo 0; return; }
   awk -v t="$t" -v tl="$tl" 'BEGIN{ if(tl+0<=0)tl=1; v=(t+0)/tl*100;
     if(v>100)v=100; if(v<2)v=2; printf "%.1f", v }' 2>/dev/null || echo 2; }
 
-# <pre> com conteúdo de arquivo escapado e truncado. $1=arq $2=classe $3=maxlinhas
-prefile(){ local f="$1" cls="${2:-}" max="${3:-200}" n bytes
+# <pre> com conteúdo de arquivo escapado e truncado. $1=arq $2=classe $3=maxlinhas $4=teto em bytes (REPORT_MAX_BYTES)
+prefile(){ local f="$1" cls="${2:-}" max="${3:-200}" cap="${4:-$REPORT_MAX_BYTES}" n bytes
   [[ -s "$f" ]] || return 1
   n=$(wc -l < "$f"); bytes=$(stat -c%s "$f" 2>/dev/null || wc -c < "$f")
   # bytes ANTES das linhas: `head -c` corta a linha-monstro; o `head -n` segue valendo
-  raw "<pre class=\"$cls\">"; head -c "$REPORT_MAX_BYTES" "$f" | head -n "$max" | esc >> "$ORG"; raw "</pre>"
-  if (( bytes > REPORT_MAX_BYTES )); then raw "<p class=\"muted\">… truncado: mostrando $(( REPORT_MAX_BYTES / 1024 )) KB de $(( bytes / 1024 )) KB ($n linhas).</p>"
+  raw "<pre class=\"$cls\">"; head -c "$cap" "$f" | head -n "$max" | esc >> "$ORG"; raw "</pre>"
+  if (( bytes > cap )); then raw "<p class=\"muted\">… truncado: mostrando $(( cap / 1024 )) KB de $(( bytes / 1024 )) KB ($n linhas).</p>"
   elif (( n > max )); then raw "<p class=\"muted\">… truncado: mostrando $max de $n linhas.</p>"; fi
   raw $'\n'; return 0; }
+
+# bloco recolhido de uma saída (do programa / esperada), com o teto próprio. Arquivo vazio ou ausente (saída
+# esperada ausente = vazia, a regra do build-and-test.sh) diz "(vazia)": "não imprimiu nada" é a resposta mais comum
+# de um WA/RE e esconder o bloco a apagaria. $1=título $2=arq
+outblock(){ local title="$1" f="$2"
+  raw "<details class=\"sub\"><summary>$title</summary>"$'\n'
+  if [[ -s "$f" ]]; then prefile "$f" "" "$REPORT_OUT_MAX_LINES" "$REPORT_OUT_MAX_BYTES"
+  else raw '<p class="muted">(vazia)</p>'$'\n'; fi
+  raw '</details>'$'\n'; }
 
 # diff colorido (linhas </- = esperado, >/+ = obtido). $1=arq $2=maxlinhas
 difffmt(){ local f="$1" max="${2:-400}" n line c cls e bytes
@@ -351,6 +365,7 @@ fi
 
 # ===================================================== RESULTADOS POR TESTE ====
 if (( ${#FILES[@]} > 0 )) && [[ "$REPORTMODE" != "ce" ]]; then
+  nout=0   # testes que falharam e já ganharam as duas saídas (REPORT_OUT_MAX_TESTS)
   o "* Resultados por teste"
   o ":PROPERTIES:"
   o ":CUSTOM_ID: resultados"
@@ -381,10 +396,30 @@ if (( ${#FILES[@]} > 0 )) && [[ "$REPORTMODE" != "ce" ]]; then
     if [[ "$v" == "NT" ]]; then
       raw '<p class="muted">Caso não executado (parada antecipada por erro/limite).</p>'$'\n'
     else
-      # diff (saída do compare.sh)
+      # o que o compare disse. O título segue o tipo da comparação: com checker/árbitro o arquivo é a MENSAGEM dele
+      # (e o difffmt pintaria como diff toda linha que começa com - + < >); o compare próprio do pacote só vira diff
+      # se o arquivo tem cara de diff; vazio (report.env antigo) = o painel de sempre.
       if [[ -s "$wb/$f-log.compare" ]]; then
-        raw '<div class="panel-h">Diff (esperado × obtido)</div>'$'\n'
-        difffmt "$wb/$f-log.compare" 400
+        ck="$COMPARE_KIND"
+        [[ "$ck" == custom ]] && head -n1 "$wb/$f-log.compare" | grep -qE '^(diff |### |--- |\*\*\* )' && ck=diff
+        case "$ck" in
+          checker)     raw '<div class="panel-h">Mensagem do corretor</div>'$'\n';   prefile "$wb/$f-log.compare" "" 200 ;;
+          interactive) raw '<div class="panel-h">Mensagem do árbitro</div>'$'\n';    prefile "$wb/$f-log.compare" "" 200 ;;
+          custom)      raw '<div class="panel-h">Saída da comparação</div>'$'\n';    prefile "$wb/$f-log.compare" "" 200 ;;
+          *)           raw '<div class="panel-h">Diff (esperado × obtido)</div>'$'\n'; difffmt "$wb/$f-log.compare" 400 ;;
+        esac
+      fi
+      # as duas saídas, só em teste que FALHOU e rodou. A esperada só onde o compare rodou (existe o -log.compare):
+      # é onde o diff padrão já a mostra — em TLE/RE o compare não roda e ela fica de fora. Interativo fica de fora:
+      # lá o team_output é a linha de resultado do árbitro, não o que o jogador escreveu.
+      if [[ "$v" != AC && "$v" != "AC,PE" && "$COMPARE_KIND" != interactive && -e "$wb/$f-team_output" ]]; then
+        if (( nout < REPORT_OUT_MAX_TESTS )); then
+          nout=$((nout + 1))
+          outblock "Saída do programa" "$wb/$f-team_output"
+          [[ -e "$wb/$f-log.compare" ]] && outblock "Saída esperada" "$PROBLEMTEMPLATEDIR/tests/output/$f"
+        else
+          raw "<p class=\"muted\">Saídas não mostradas: o relatório traz as dos primeiros $REPORT_OUT_MAX_TESTS testes que falharam.</p>"$'\n'
+        fi
       fi
       # entrada
       if [[ -s "$PROBLEMTEMPLATEDIR/tests/input/$f" ]]; then
@@ -447,6 +482,17 @@ o "#+END_EXPORT"
 # quebrar em pandoc antigo (ex.: 2.17 no Debian) — onde --embed-resources é "Unknown option".
 # CSP no <head>: o report é aberto direto numa aba (p/ as âncoras funcionarem). Sem JS no
 # report (só HTML/CSS estático, conteúdo escapado) — o CSP bloqueia scripts como defesa extra.
+# o .org só leva UTF-8 VÁLIDO (17/12/2026): um byte inválido em QUALQUER bloco (a saída do programa, o stderr, o diff,
+# o corte do head -c no meio de um acento) fazia o pandoc ler o arquivo INTEIRO como latin1 — todo acento do report
+# virava lixo ("SaÃ­da"). tr tira o NUL; iconv -c descarta o byte inválido. Aqui, na saída, cobre todo bloco e os dois
+# caminhos (pandoc e o fallback). Fail-open: sem um iconv que passe na sonda, só o tr.
+if [[ "$(printf 'a\377b' | iconv -f UTF-8 -t UTF-8 -c 2>/dev/null)" == ab ]]; then
+  tr -d '\000' < "$ORG" | iconv -f UTF-8 -t UTF-8 -c > "$ORG.u8" 2>/dev/null
+else
+  tr -d '\000' < "$ORG" > "$ORG.u8"
+fi
+[[ -s "$ORG.u8" ]] && mv -f "$ORG.u8" "$ORG"; rm -f "$ORG.u8"
+
 CSPFILE="$wb/.csp.html"
 printf '%s\n' "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\">" > "$CSPFILE"
 HTML_OK=0

@@ -157,7 +157,8 @@ moj checker <pacote> checker.cpp
 # 2. teste com as suas soluções (good => Accepted, wrong => Wrong Answer):
 bash mojtools/build-and-test.sh cpp <pacote>/sols/good/sol.cpp <pacote> y
 moj test <pacote> --run          # equivalente pela CLI (todas as good; exige bwrap real)
-#    a mensagem do checker aparece no log .compare de cada teste (e no report.html)
+#    a mensagem do checker aparece no log .compare de cada teste e no report.html ("Mensagem do
+#    corretor"); num teste que falhou, o report traz também a saída do programa e a esperada
 
 # 3. transporte: 'moj push' agora CARREGA scripts/ (round-trip completo — conteúdo, +x e
 #    symlinks); 'moj upload <id> <pacote>' (aceita o DIRETÓRIO) segue valendo p/ o tar inteiro:

@@ -257,7 +257,8 @@ A saída tem duas linhas que importam:
 
 Se der `Compilation Error`, o compilador reclamou. Se der `Wrong Answer`, a saída não bateu. Abra o
 `report.html` do diretório de trabalho: ele mostra, teste a teste, a entrada, o que era esperado, o
-que saiu, o tempo e o pico de memória.
+que saiu, o tempo e o pico de memória. Num teste que falhou, a saída do programa e a esperada aparecem
+inteiras (até o teto), também quando o problema tem checker.
 
 > Este passo precisa de um sandbox **de verdade**. Se na sua máquina o `bwrap` for o `fbwrap` (o
 > no-op do firejail, comum em máquina de desenvolvimento), o julgamento local não roda. Isso não é
@@ -507,7 +508,10 @@ sem a nota: `Accepted`, `Wrong Answer`, `Time Limit Exceeded`, `Memory Limit Exc
 `Runtime Error`, `Compilation Error`), `SCORE` e `SCORE_MAX`, `SCORE_KIND` (`tests` para porcentagem
 de testes, `points` para soma de grupos, `rank` para pontuação por posição — a do interativo com
 `--score`), `SCORE_GROUPS` (os grupos, em JSON, na ordem do
-`tests/score`) e `CORRECT`/`TOTALTESTS`.
+`tests/score`) e `CORRECT`/`TOTALTESTS`. `COMPARE_KIND` diz como as saídas foram comparadas: `diff` (o
+`lang/compare.sh` ou uma cópia dele no pacote), `checker` (testlib), `interactive` (árbitro) ou `custom` (um
+`compare.sh` próprio do pacote). O `gen-report.sh` o usa para o título do painel e para decidir se mostra as
+saídas. O veredito não depende dele.
 
 Códigos de saída: `0` julgou (o veredito está na última linha), `1` erro de uso **ou Compilation
 Error**, `3` a linguagem não está disponível, ou falta o arquivo `tl`, ou o pacote não tem testes.
@@ -858,6 +862,27 @@ Recebe o diretório que o `build-and-test.sh` imprimiu na primeira linha e gera 
 veredito, barra de tempo de cada teste em relação ao limite, pico de memória, e o diff colorido entre
 o que saiu e o que era esperado. O HTML é autocontido.
 
+O painel do que o compare disse muda de título com o `COMPARE_KIND` do `report.env`:
+
+| `COMPARE_KIND` | Título | Como aparece |
+|---|---|---|
+| `diff` | Diff (esperado × obtido) | colorido, linha a linha |
+| `checker` | Mensagem do corretor | texto puro: a mensagem da testlib |
+| `interactive` | Mensagem do árbitro | texto puro |
+| `custom` | Saída da comparação | texto puro, ou diff colorido se o arquivo começa como um diff |
+| vazio (`report.env` antigo) | Diff (esperado × obtido) | como antes |
+
+Num teste que **falhou** e rodou, o report mostra também dois blocos recolhidos (pedido do Daniel Saad,
+17/12/2026: com checker, o log só trazia a mensagem dele):
+
+- **Saída do programa**: o que o programa imprimiu. Em TLE e RE é o que saiu antes de parar.
+- **Saída esperada**: só quando o compare rodou, isto é, onde o diff padrão já a mostraria. Em TLE e RE o
+  compare não roda, e ela não aparece. No MLE ele roda antes de a memória decidir, e ela aparece.
+
+Saída vazia (ou esperada ausente) aparece como "(vazia)". Teste AC não ganha os blocos. Interativo também não:
+lá o `team_output` é a linha de resultado do árbitro, não o que o jogador escreveu. Os tetos são próprios (ver
+[Tamanho do report](#tamanho-do-report)). Quem vê esses blocos é quem já vê o log: o servidor não mudou.
+
 A barra de tempo tem três cores, com legenda própria:
 - **azul**: dentro do limite;
 - **amarelo**: acima do limite, mas o teste não é TLE, porque passou pela tolerância (`TL_DRIFT` do
@@ -1184,3 +1209,12 @@ por `{name, size, too_big:true}`.
 
 `gen-report.sh` corta cada bloco embutido (entrada, stderr, diff, logs) em `REPORT_MAX_BYTES`
 (64 KB) além do corte por linhas — uma linha de 1 MB não entra inteira.
+
+As saídas do programa e esperada têm tetos menores: `REPORT_OUT_MAX_BYTES` (16 KB) e `REPORT_OUT_MAX_LINES`
+(100) por bloco, e só os primeiros `REPORT_OUT_MAX_TESTS` (20) testes que falharam as trazem. Os outros dizem
+que foram omitidas.
+
+O `.org` passa por `tr -d '\000'` e `iconv -f UTF-8 -t UTF-8 -c` antes do pandoc. Um byte inválido em
+qualquer bloco (a saída do programa, o stderr, o diff, um corte no meio de um acento) fazia o pandoc ler o
+arquivo inteiro como latin1, e todo acento do report virava lixo ("SaÃ­da"). Sem um `iconv` que funcione,
+só o `tr` roda.

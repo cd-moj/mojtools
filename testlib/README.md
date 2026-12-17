@@ -61,7 +61,9 @@ Answer, sempre**. Não tem relação com o `AC,PE` do MOJ/BOCA (exit 5, "respost
 só o espaçamento difere"), que continua existindo apenas no comparador **diff default**
 (`lang/compare.sh`); a bridge nunca emite 5.
 
-A mensagem do checker (stderr) aparece no log `.compare` do `report.html`.
+A mensagem do checker (stderr) vai para o `<teste>-log.compare` e aparece no `report.html` no painel
+"Mensagem do corretor" (`COMPARE_KIND=checker` no `report.env`). Num teste que falhou, o report mostra também a
+saída do programa e a saída esperada, para quem lê não depender só da mensagem.
 
 ## Onde compila e onde cacheia
 

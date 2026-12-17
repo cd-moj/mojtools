@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -79,6 +79,11 @@ test-missing-output:
 ##                   8.0 trava com acento UTF-8); o arquivo do aluno e as outras linguagens ficam intactos
 test-spim-ascii:
 	@bash test-spim-ascii.sh
+
+## test-report-outputs — report.html: saída do programa e esperada nos testes que falharam, título do painel pelo tipo
+##                       da comparação (diff/checker/árbitro/próprio), report em UTF-8 válido com bytes hostis (17/12/2026)
+test-report-outputs:
+	@bash test-report-outputs.sh
 
 ## test-mle — morte por memória vira MLE (oom_kill do memory.events; RSS sem ele), TLE vence, STOPWHEN_RE para no
 ##            MLE (build-and-test real, cage-run FALSO)
