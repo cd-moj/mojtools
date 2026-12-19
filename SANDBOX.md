@@ -121,6 +121,19 @@ extensões legadas normalizadas p/ `py` (o lang-dir `py3` é só um symlink de c
   vira MLE. systemd sem `OOMPolicy` em escopo cai no probe antigo (sem ele). Detalhes no README
   ("Morte por memória = MLE"). Pacotes interativos com driver COPIADO antes desta
   mudança mantêm `-Xmx500m` até reinstalar o driver (`install-interactive.sh`).
+- **Sem core dump na jaula (19/12/2026):** o `cage-run.sh` põe `RLIMIT_CORE` = **1 byte**, mole e duro
+  (`prlimit --core=1:1` no subshell do exec, herdado por time/bwrap/código enjaulado). Um crash
+  levava ~0,18 s de parede nos juízes: com TL de parede abaixo de ~0,16 s todo segfault/abort/SIGFPE
+  saía TLE (o `_verdict_for` confere o tempo antes do sinal). O atraso é o tratador de core dump do
+  host: com o `kernel.core_pattern` em pipe (systemd-coredump, apport) o kernel o chama mesmo com
+  RLIMIT_CORE 0 — medido no dev; nos juízes, inferido de uma sonda (PR_SET_DUMPABLE 0 zerou o tempo,
+  RLIMIT_CORE 0 não). O
+  valor 1 é o especial do kernel: o pipe aborta e o padrão de arquivo não grava (1 < tamanho
+  mínimo). Por isso `prlimit`, em bytes: o `ulimit -c` do bash conta blocos de 1024. Efeito
+  colateral bom: nenhum core de programa de aluno chega ao tratador do host (que, em pipe, pode
+  guardá-lo). Sem `prlimit`, ou com
+  o limite duro do agente já em 0 (não dá p/ subir a 1), cai em `ulimit -c 0` e avisa no stderr.
+  Testes: `test-cage-core.sh` (bwrap falso) e o caso 7 do `stress-cage.sh` (num juiz).
 - **Stack: default 128MB p/ TODAS as linguagens** (`ULIMITS[-s]=131072`, rlimit herdado através
   do bwrap). Override por conf: **`STACKLIMITMB=<MB>`** (preferido, simétrico ao MEMLIMITMB;
   vence) ou `ULIMITS[-s]=<KB>` (ajuste fino). Nota: o `node` (js) tem stack própria da V8,

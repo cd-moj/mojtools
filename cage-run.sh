@@ -431,7 +431,18 @@ if [[ -n "$SCOPE" && ( -n "${MOJ_CAGE_CPUSTAT:-}" || -n "${MOJ_CAGE_MEMEVENTS:-}
       [[ -n "${MOJ_CAGE_MEMEVENTS:-}" ]] && cat "/sys/fs/cgroup${cg}/memory.events" > "$MOJ_CAGE_MEMEVENTS" 2>/dev/null
     fi; exit $rc' cage-cpu)
 fi
+# SEM CORE DUMP NA JAULA (19/12/2026): RLIMIT_CORE = 1 BYTE, mole e duro, herdado por time/bwrap/código enjaulado. O
+# crash de um programa (segfault, abort, SIGFPE) levava ~0,18 s de parede nos juízes, e com TL de parede abaixo de
+# ~0,16 s todo crash saía Time Limit Exceeded (o _verdict_for confere o tempo antes do sinal). O atraso é o tratador de
+# core dump do host: com o kernel.core_pattern em pipe o kernel o chama mesmo com RLIMIT_CORE 0 (medido no dev; nos
+# juízes é a inferência da sonda em que PR_SET_DUMPABLE 0 zerou o tempo e RLIMIT_CORE 0 não). 1 é o valor especial do kernel: o pipe
+# aborta ("RLIMIT_CORE is set to 1, aborting core") e o padrão de arquivo não grava (1 < tamanho mínimo) — o crash fica
+# tão rápido quanto uma saída normal e o exit (128+sinal) não muda. O `ulimit -c` do bash conta blocos de 1024 bytes, daí
+# o prlimit (util-linux), em bytes. O limite duro impede o programa de subir de volta. Sem prlimit: `ulimit -c 0` (não
+# grava core em arquivo; o pipe segue lento).
 ([[ "${MOJ_CAGE_FSIZE:-}" =~ ^[0-9]+$ ]] && ulimit -f "$MOJ_CAGE_FSIZE" 2>/dev/null
+ prlimit --pid "$BASHPID" --core=1:1 >/dev/null 2>&1 \
+   || { ulimit -c 0 2>/dev/null; echo "cage-run: aviso: RLIMIT_CORE=1 falhou (sem prlimit, ou limite duro já 0): crash pode passar pelo tratador de core dump" >&2; }
  if [[ "${MOJ_CAGE_CPUSEC:-}" =~ ^[0-9]+$ ]] && (( MOJ_CAGE_CPUSEC >= 1 )); then
    ulimit -H -t "$(( MOJ_CAGE_CPUSEC + 1 ))" 2>/dev/null; ulimit -S -t "$MOJ_CAGE_CPUSEC" 2>/dev/null
  fi

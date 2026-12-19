@@ -70,6 +70,17 @@ run "segredos de /etc invisíveis" \
    if [[ -n "$bad" ]]; then echo "LEAK $bad" > /tmp/out; else echo OK > /tmp/out; fi' \
   '[[ "$(cat "$W/out" 2>/dev/null | tr -d "[:space:]")" == OK ]]'
 
+# 7. sem core dump (19/12/2026): RLIMIT_CORE = 1 byte, mole e duro, e um crash NÃO passa pelo tratador de core dump do
+#    host (com core_pattern em pipe ele custava ~0,18 s de parede: crash virava TLE com TL de parede pequeno). A
+#    mensagem "(core dumped)" vem de um bash À PARTE: dentro de $( ) o bash não a imprime.
+read -r -d '' CORECHK <<'EOF'
+lim="$(awk '/^Max core file size/{print $5, $6}' /proc/self/limits)"
+msg="$(bash -c 'bash -c "kill -SEGV \$\$"; :' 2>&1)"
+if [[ "$lim" == "1 1" && "$msg" != *"core dumped"* ]]; then echo OK > /tmp/out; else echo "CORE lim=$lim" > /tmp/out; fi
+EOF
+run "crash sem core dump" "$CORECHK" \
+  '[[ "$(cat "$W/out" 2>/dev/null | tr -d "[:space:]")" == OK ]]'
+
 echo
 echo "RESULT: $pass passed, $fail failed"
 echo "(nota: no caso 2, confirme no juiz que o processo morreu por cgroup — journalctl --user"

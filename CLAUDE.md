@@ -25,6 +25,15 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   `CAGE_ROOT` ou com o caminho na rootfs, o argv é o de sempre byte a byte. `Can't find source path` = camada não
   provisionada no HOST (nada a ver com isto). Testes: `test-cage-extras.sh` (bwrap falso; `CAGE_LIB_ONLY=1` sourceia só
   a função) e, num juiz, `test-cage-extras-real.sh` (bwrap de verdade).
+  **Sem core dump na jaula (19/12/2026; achado da sessão do artigo científico na pesquisa de TL):** `RLIMIT_CORE` = 1
+  BYTE, mole e duro (`prlimit --pid $BASHPID --core=1:1` no subshell do exec, ao lado do `-f`/`-t`). Com o core_pattern
+  do host em pipe o kernel chama o tratador mesmo com limite 0 (medido no dev; nos juízes, inferido de sonda), o crash
+  levava ~0,18 s de parede nos juízes e, com TL de
+  parede < ~0,16 s, todo segfault/abort/SIGFPE saía TLE (o `_verdict_for` confere o tempo ANTES do sinal — ordem MANTIDA
+  de propósito: quem passa do TL e depois crasha segue TLE). 1 é o valor especial do kernel (o pipe aborta; o padrão de
+  arquivo não grava); o `ulimit -c` do bash conta blocos de 1024, daí o prlimit. Sem prlimit ou com o limite DURO do
+  agente já 0: `ulimit -c 0` + aviso no stderr. Testes: `test-cage-core.sh` (cage-run real, bwrap falso) e o caso 7 do
+  `stress-cage.sh` (num juiz).
 - `build-and-test.sh <lang> <sol> <pkg> [y]` — compila + roda contra os testes; o veredicto é a
   **última linha** da saída (`FINALRESP`, ex.: `Accepted,100p` — nome + score embutido). Usa
   `lang/<lang>/run.sh` (um por linguagem, mesmo contrato). Além do stdout, grava `report.env`

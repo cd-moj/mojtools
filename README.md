@@ -659,6 +659,13 @@ O `/etc` entra inteiro na jaula, mas com **máscaras**: `shadow`, `sudoers`, cha
 são zerados, e `passwd`/`group` viram arquivos sintéticos de uma linha. Detalhes em
 **[SANDBOX.md](SANDBOX.md)**.
 
+A jaula roda **sem core dump**: o `cage-run.sh` põe o limite de core (`RLIMIT_CORE`) em 1 byte, mole e duro, pelo
+`prlimit`. Um programa que morre por sinal (segfault, abort, SIGFPE) sai tão rápido quanto uma saída normal, com o
+mesmo exit (128 + sinal). Sem isso, o crash passava pelo tratador de core dump do host (com o `kernel.core_pattern` em
+pipe ele roda mesmo com limite 0): ~0,18 s de parede nos juízes, e com um limite de tempo de parede pequeno virava
+Time Limit Exceeded.
+Teste: `test-cage-core.sh`; num juiz, o caso 7 do `stress-cage.sh`.
+
 ### `calibreitor.sh`: medir o tempo-limite
 
 ```
