@@ -19,15 +19,22 @@ local MODE = os.getenv('MOJ_HTML_IMG') or 'embed'
 local DIR, LIST = os.getenv('MOJ_HTML_IMGDIR') or '', os.getenv('MOJ_HTML_IMGLIST') or ''
 local SELF = PANDOC_SCRIPT_FILE:match('^(.*)/[^/]*$') or '.'
 
+local READY = os.getenv('MOJ_HTML_READY') == '1'   -- página pronta (safe_html_ready): a etiqueta fora da lista some e o conteúdo dela fica
+
 local function set(s) local t = {}; for w in s:gmatch('%S+') do t[w] = true end; return t end
 local TAGS = set[[p br hr b i u s em strong small big sub sup code pre kbd samp var tt span div center font blockquote a img figure figcaption
   table thead tbody tfoot tr td th caption colgroup col ul ol li dl dt dd h1 h2 h3 h4 h5 h6 details summary abbr cite q mark ins del strike wbr section
-  svg g title desc defs polygon polyline path ellipse circle rect line text tspan lineargradient radialgradient stop]]
+  svg g title desc defs polygon polyline path ellipse circle rect line text tspan lineargradient radialgradient stop
+  math semantics annotation mrow mi mn mo mtext mspace ms msup msub msubsup mfrac msqrt mroot mover munder munderover mtable mtr mtd mstyle mpadded
+  mphantom menclose]]
 local ATTRS = set[[id class title lang dir style width height align valign colspan rowspan scope start type reversed value border cellpadding
   cellspacing bgcolor color size face open role aria-label aria-hidden startfrom alt
   viewbox xmlns xmlns:xlink xml:space preserveaspectratio transform fill fill-opacity stroke stroke-width stroke-opacity stroke-dasharray
   stroke-linecap stroke-linejoin points d x y x1 y1 x2 y2 cx cy r rx ry fx fy dx dy text-anchor font-family font-size font-weight font-style
-  text-decoration baseline-shift opacity offset stop-color stop-opacity gradientunits gradienttransform]]
+  text-decoration baseline-shift opacity offset stop-color stop-opacity gradientunits gradienttransform
+  display encoding mathvariant stretchy form fence separator accent accentunder lspace rspace minsize maxsize movablelimits largeop symmetric
+  linethickness columnalign rowalign columnspacing rowspacing columnlines rowlines columnspan displaystyle scriptlevel notation
+  tabindex data-sample data-kind]]
 local STYLES = set[[text-align text-indent text-decoration text-transform vertical-align white-space word-break overflow-wrap line-height
   letter-spacing color background background-color opacity font font-family font-size font-style font-weight font-variant width height
   min-width max-width min-height max-height margin margin-top margin-right margin-bottom margin-left padding padding-top padding-right
@@ -160,7 +167,7 @@ local function clean(s)
       local e, close, name, at, self = tag(s, a)
       local n = name and name:lower()
       if not e then put('&lt;'); i = a + 1
-      elseif not TAGS[n] then put(esct(s:sub(a, e - 1))); i = e
+      elseif not TAGS[n] then if not READY then put(esct(s:sub(a, e - 1))) end; i = e
       elseif close then put('</' .. name .. '>'); i = e
       else
         local r, drop, had = {}, nil, {}

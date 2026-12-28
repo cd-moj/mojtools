@@ -12,9 +12,9 @@ command -v pandoc >/dev/null 2>&1 || { echo "html-safe: sem pandoc — pulando";
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 pass=0; fail=0
 ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: ${H:0:400}"; ((fail++)); fi; }
-D="$W/p/docs"; mkdir -p "$D/sub" "$W/fora"; SEG="SEGREDO-FIXTURE"; printf '%s\n' "$SEG" > "$W/fora/s.txt"; cp "$W/fora/s.txt" "$W/fora/s.png"; SB="$(base64 -w0 < "$W/fora/s.txt" | cut -c1-16)"
+D="$W/p/docs"; mkdir -p "$D/sub" "$D/a/b/c/d/e" "$W/fora"; SEG="SEGREDO-FIXTURE"; printf '%s\n' "$SEG" > "$W/fora/s.txt"; cp "$W/fora/s.txt" "$W/fora/s.png"; SB="$(base64 -w0 < "$W/fora/s.txt" | cut -c1-16)"
 PNG=iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==
-base64 -d <<<"$PNG" > "$D/fig.png"; cp "$D/fig.png" "$D/sub/com espaço.png"; ln -s "$W/fora/s.png" "$D/link.png"; ln -s "$W/fora" "$D/pasta"
+base64 -d <<<"$PNG" > "$D/fig.png"; cp "$D/fig.png" "$D/sub/com espaço.png"; cp "$D/fig.png" "$D/a/b/c/d/e/funda.png"; ln -s "$W/fora/s.png" "$D/link.png"; ln -s "$W/fora" "$D/pasta"
 r(){ local e="$1"; cat > "$D/enunciado.$e"; H="$(MOJ_STMT_IMG=0 bash "$MT/render-statement.sh" "$D/enunciado.$e" "$e" "" T pt 2>/dev/null)"; B="$(sed -n '/<body/,$p' <<<"$H")"; }
 source "$MT/safe-html.sh"
 seg(){ ! grep -qE "$SEG|$SB" <<<"$H"; }
@@ -173,6 +173,50 @@ r md <<'EOF2'
 ![mapa](http://127.0.0.1:9/m.png) <img src="http://127.0.0.1:9/n.png">
 EOF2
 ck "no enunciado, a que não veio vira link, nunca <img>" 'has "<a href=\"http://127.0.0.1:9/m.png\"" && has "<a href=\"http://127.0.0.1:9/n.png\">" && no "<img"'
+
+echo "== figura funda e página HTML pronta =="
+r md <<<'![](a/b/c/d/e/funda.png) ![](./sub/com%20espaço.png)'
+ck "figura em subpasta funda de docs/ entra embutida" '[[ "$(grep -o "data:image/png;base64,$PNG" <<<"$B" | wc -l)" == 2 ]]'
+# a página que o próprio renderizador gerou volta igual (contest exportado e importado): fórmula, tabela, código, figura, SVG
+r md <<'EOF2'
+Seja $a_i \le \frac{10^5}{2}$ e
+
+$$\sum_{i=1}^{n} \begin{matrix} a & b \\ c & d \end{matrix}$$
+
+| a | b |
+|--:|:-:|
+| 1 | **2** |
+
+``` {.graph}
+digraph { a -> b }
+```
+
+~~~
+x < y && z	`tab`
+~~~
+
+![Mapa](fig.png){width=50%} <span style="color:red">x &amp; y</span>
+EOF2
+printf '<div class="moj-exemplo"><h3>Entrada</h3><pre data-sample="s1" data-kind="input">1 &lt; 2</pre></div>\n' > "$W/ex.html"
+H="$(MOJ_STMT_IMG=0 bash "$MT/render-statement.sh" "$D/enunciado.md" md "$W/ex.html" T pt 2>/dev/null)"; B="$(sed -n '/<body/,$p' <<<"$H")"
+P1="$B"; printf '%s' "$H" > "$W/pronta.html"
+H="$(MOJ_STMT_IMG=0 bash "$MT/render-statement.sh" "$W/pronta.html" html "" "" en 2>/dev/null)"; B="$(sed -n '/<body/,$p' <<<"$H")"
+nz(){ sed -E 's/ ?\/>/>/g; s/[[:space:]]+/ /g' <<<"$1" | tr '\n' ' ' | sed -E 's/ +/ /g; s/> </></g' | sed -E 's/<\/(polygon|ellipse|path)>//g'; }
+ck "a página do próprio renderizador volta igual, com a fórmula" '[[ "$(nz "$B")" == "$(nz "$P1")" ]] && has "<mfrac>" && has "<svg" && has "<pre data-sample=\"s1\" data-kind=\"input\">1 &lt; 2</pre>" && grep -q "<html lang=\"en\"" <<<"$H"'
+cat > "$W/pronta.html" <<EOF2
+<!DOCTYPE html><html><head><title>TIT</title><style>p{color:red}/*SOBRA*/</style><script>ALERTA1</script></head>
+<body onload="ALERTA2" class="x"><header><h1 onclick="ALERTA3">Prova</h1></header><main><p align="center">Texto &nbsp;fim &lt;b&gt;</p></main>
+<script>ALERTA4</script ><style>SOBRA</style><img src="$W/fora/s.png" onerror="ALERTA5"><img src="/etc/hostname"><iframe src="file:///etc/hostname">dentro</iframe>
+<img src="data:image/png;base64,$PNG" width="30"><a href="javascript:ALERTA6">l</a> <scr<script>ipt>x</scr</script>ipt> <math href="javascript:1"><mi>k</mi><annotation-xml encoding="text/html"><img src=x onerror=ALERTA7></annotation-xml></math>
+\`\`\`
+{=html} \`\`\`\`\` <b>negrito</b> <form action="https://x.test"><button formaction="javascript:1">B</button></form></body></html>
+EOF2
+H="$(MOJ_STMT_IMG=0 bash "$MT/render-statement.sh" "$W/pronta.html" html "" "" pt 2>/dev/null)"; B="$(sed -n '/<body/,$p' <<<"$H")"
+ck "página pronta: nada de script, evento, quadro, formulário nem arquivo do servidor" 'seg && no "<(script|iframe|style|form|button|header|main|annotation-xml|embed|object)[ >]|<[^>]*( on[a-z]+=|javascript:|formaction)" && no "<img[^>]*(hostname|s\.png)"'
+ck "página pronta: folha de estilo e script saem inteiros, sem virar texto" 'no "SOBRA|ALERTA[14]|TIT"'
+ck "página pronta: o resto fica (centrado, entidade, figura embutida, negrito, crases)" 'has "<p align=\"center\">Texto &nbsp;fim &lt;b&gt;</p>" && has "data:image/png;base64,$PNG" && has "<b>negrito</b>" && has "Prova</h1>" && has "{=html}"'
+printf 'só um pedaço <i>x</i>' > "$W/pronta.html"; H="$(bash "$MT/render-statement.sh" "$W/pronta.html" html 2>/dev/null)"; B="$H"
+ck "pedaço de HTML, sem <body>, também vale" 'has "só um pedaço <i>x</i>" && has "</html>"'
 
 echo "== nota de exemplo, notícia e links do pacote =="
 source "$MT/statement-langs.sh"; mkdir -p "$W/p/tests"/{input,output} "$D/notes"; echo 1 > "$W/p/tests/input/sample1"; echo 2 > "$W/p/tests/output/sample1"

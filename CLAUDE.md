@@ -182,7 +182,10 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   atributo, propriedade de estilo, esquema de link). O que não está na lista vira texto. Cada etiqueta crua é ESCRITA de novo, a original nunca
   passa. Figura: só arquivo regular listado pelo `find` dentro da pasta, em base64; a de link vem pelo `fetch-image.py` (IPv4 público, conexão no
   endereço conferido, redirecionamento conferido de novo, 8 MB, 10 s, conteúdo de imagem) ou vira link. Modos: `embed` (tudo o que o servidor
-  converte depois), `link` (notícia: quem busca a figura é o navegador), `only` (só as imagens: o HTML pronto que vira ODT no cdmoj). Precisa de
+  converte depois), `link` (notícia: quem busca a figura é o navegador), `only` (só as imagens: o HTML pronto que vira ODT no cdmoj). **Página já
+  pronta** (o HTML que o admin do contest envia ou importa): `safe_html_ready` = o formato `html` do `render-statement.sh`; vale o corpo, e a etiqueta
+  fora da lista some em vez de virar texto. A página do próprio renderizador volta igual (contest exportado e importado), por isso o MathML está
+  na lista. Precisa de
   uma etiqueta nova? É na lista, com caso no teste. Quem usa: `render-statement.sh`, `stmt_samples_html` e o `render_markdown_html` do cdmoj.
   **Pacote recebido**: `pkg-links.sh` recusa link simbólico para fora dele (upload do cdmoj e `kattis/import.sh`). Testes: `test-html-safe.sh`
   (`make test-html-safe`) e, no cdmoj, `smoke-safe-html.sh`.

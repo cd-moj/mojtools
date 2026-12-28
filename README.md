@@ -838,7 +838,8 @@ Se o problema é privado, o JSON vai só para `jsons-private/`, e o do `jsons/` 
 render-statement.sh <arquivo-do-enunciado> [formato] [html-dos-exemplos] [título] [idioma]
 ```
 
-Escreve o HTML completo no stdout. Usa pandoc com `--mathml` (a matemática vira MathML de verdade), sempre pela
+Escreve o HTML completo no stdout. `[formato]` é `md` (padrão), `org`, `tex` ou `html`: a página HTML já pronta, que o
+admin de um contest envia. Dela vale o corpo, pela mesma lista; script, folha de estilo, formulário e quadro saem. Usa pandoc com `--mathml` (a matemática vira MathML de verdade), sempre pela
 `safe_html_pandoc` (`safe-html.sh`): leitura em `--sandbox` (inclusão do org e do LaTeX não lê arquivo) e saída pelo
 filtro `html-safe.lua`, que só deixa passar o HTML de uma lista e embute as imagens que são arquivo de `docs/` (a de um
 link é baixada pelo `fetch-image.py`, só de endereço público). Etiqueta fora da lista vira texto. Enunciado ou `docs/`

@@ -12,13 +12,14 @@
 # O 5º argumento é o IDIOMA do enunciado (pt|en|es, ver statement-langs.sh): só ajusta o
 # `<html lang="…">` — a tradução mora em docs/enunciado.<lang>.md e os rótulos dos exemplos vêm
 # prontos no HTML dos exemplos. Um renderizador só, para todos os idiomas.
+# fmt = md | org | tex | html (página HTML já pronta: o enunciado que o admin do contest envia; vale o corpo dela, pela mesma lista).
 set -u
 # dir deste script — p/ achar o lua-filter dos grafos (graphviz.lua, ver docs/enunciado-grafos.md)
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)" || SELF="."
 src="${1:?uso: render-statement.sh <enunciado> [fmt] [examples-html-file] [title] [lang]}"
 fmt="${2:-md}"; exf="${3:-}"; title="${4:-}"; lang="${5:-pt}"
 case "$lang" in en) hlang=en;; es) hlang=es;; *) hlang=pt-BR;; esac
-case "$fmt" in org) pf=org;; tex) pf=latex;; *) pf=markdown;; esac
+case "$fmt" in org) pf=org;; tex) pf=latex;; html) pf=html;; *) pf=markdown;; esac
 
 esc(){ sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 
@@ -29,12 +30,13 @@ srcdir="$(cd "$(dirname "$src")" 2>/dev/null && pwd)" || srcdir="."
 
 # o título vem do campo -> remove um "% Título" legado da 1ª linha do fonte (não duplica)
 rsrc="$src"
-if head -1 "$src" 2>/dev/null | grep -q '^%'; then rsrc="$(mktemp)"; tail -n +2 "$src" > "$rsrc"; fi
+if [[ "$pf" != html ]] && head -1 "$src" 2>/dev/null | grep -q '^%'; then rsrc="$(mktemp)"; tail -n +2 "$src" > "$rsrc"; fi
 
 # O texto é do AUTOR e quem o renderiza é o servidor: a leitura vai em `--sandbox` e o HTML sai pelo html-safe.lua, que só
 # deixa passar o que está na lista e embute as figuras DESTA lista (arquivo regular de imagem dentro de docs/).
 source "$SELF/safe-html.sh"
-html="$(safe_html_pandoc embed "$srcdir" -f "$pf" -s --lua-filter="$SELF/graphviz.lua" "$rsrc")"
+if [[ "$pf" == html ]]; then html="$(safe_html_ready "$rsrc" -s)"   # página pronta (contest): a mesma lista e a mesma moldura
+else html="$(safe_html_pandoc embed "$srcdir" -f "$pf" -s --lua-filter="$SELF/graphviz.lua" "$rsrc")"; fi
 [[ -n "$html" ]] || html="$(printf '<!DOCTYPE html><html><head></head><body><pre>%s</pre></body></html>' \
   "$(esc < "$rsrc")")"
 [[ "$rsrc" != "$src" ]] && rm -f "$rsrc"
