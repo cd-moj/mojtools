@@ -8,6 +8,8 @@
 # Roda FORA da jaula (dev ou container) e usa os caminhos /tmp FIXOS do driver — NÃO rode
 # numa máquina com julgamento ativo. Precisa: bash, python3, /bin/time (GNU), mkfifo.
 set -u
+# o MESMO limite de core da jaula (cage-run.sh): sem ele, o coletor de core do host segura aberto o pipe de quem morreu por sinal
+prlimit --pid $$ --core=1:1 2>/dev/null || ulimit -c 0
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 W="$(mktemp -d)"
 TMPFILES=(/tmp/dir /tmp/fifo.in /tmp/fifo.out /tmp/out /tmp/in
