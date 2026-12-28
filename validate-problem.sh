@@ -38,7 +38,8 @@ ID="${2:-$REPO#$PROB}"
 SELF="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 source "$SELF/statement-langs.sh"
 
-: "${RUNDIR:=/home/ribas/moj/run}"
+: "${MOJ_WORKROOT:=$(cd "$SELF/.." && pwd)}"   # a raiz do workspace: o diretório que contém o mojtools
+: "${RUNDIR:=$MOJ_WORKROOT/run}"
 : "${VALDIR:=$RUNDIR/validation}"
 : "${VALIDATE_RUN_SOLS:=1}"            # 0 = pula a execução das good (útil em dev sem sandbox)
 HOSTNAME="${HOSTNAME:-$(hostname)}"

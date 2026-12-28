@@ -19,10 +19,11 @@
 # O índice é a FONTE ÚNICA: problemas SEM dono (legado pré-migração) são IGNORADOS.
 # Sem serviço externo (rápido; leitura de arquivos pequenos do repo git local de cada problema).
 set -u
-: "${MOJ_PROBLEMS_DIR:=/home/ribas/moj/moj-problems}"
-: "${CONTESTSDIR:=/home/ribas/moj/contests}"
-: "${RUNDIR:=/home/ribas/moj/run}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"   # p/ achar tl-checksum.sh (irmão)
+: "${MOJ_WORKROOT:=$(cd "$HERE/.." && pwd)}"               # a raiz do workspace: o diretório que contém o mojtools
+: "${MOJ_PROBLEMS_DIR:=$MOJ_WORKROOT/moj-problems}"
+: "${CONTESTSDIR:=$MOJ_WORKROOT/contests}"
+: "${RUNDIR:=$MOJ_WORKROOT/run}"
 source "$HERE/lang-canon.sh"   # extensão -> linguagem canônica (cc/cxx/c++ = cpp)
 JD="$CONTESTSDIR/treino/var/jsons"
 JDPRIV="$CONTESTSDIR/treino/var/jsons-private"   # enunciado compilado dos PRIVADOS (gen-problem-json)

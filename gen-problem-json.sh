@@ -32,10 +32,11 @@ PROB="$(basename "$PKG")"
 REPO="$(basename "$REPODIR")"
 ID="${2:-$REPO#$PROB}"
 
-: "${CONTESTSDIR:=/home/ribas/moj/contests}"
-: "${TREINO_JSONS:=$CONTESTSDIR/treino/var/jsons}"
 : "${MOJTOOLS_DIR:=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)}"
-: "${MOJ_TL_STORE:=${RUNDIR:-/home/ribas/moj/run}/tl}"   # TLs reportados pelos juízes
+: "${MOJ_WORKROOT:=$(cd "$MOJTOOLS_DIR/.." && pwd)}"      # a raiz do workspace: o diretório que contém o mojtools
+: "${CONTESTSDIR:=$MOJ_WORKROOT/contests}"
+: "${TREINO_JSONS:=$CONTESTSDIR/treino/var/jsons}"
+: "${MOJ_TL_STORE:=${RUNDIR:-$MOJ_WORKROOT/run}/tl}"   # TLs reportados pelos juízes
 HOSTNAME="${HOSTNAME:-$(hostname)}"
 
 esc(){ sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }

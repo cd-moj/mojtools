@@ -776,7 +776,8 @@ Se o pacote passa, o script chama o `gen-problem-json.sh` sozinho.
 Sem um sandbox de verdade (isto é, quando o `bwrap` é o `fbwrap`), a checagem `good_sol_accepts` é
 **adiada** para a calibração, que roda num juiz real. Não é bug.
 
-Variáveis: `VALIDATE_RUN_SOLS=0` pula a execução das soluções; `RUNDIR` diz onde escrever o relatório.
+Variáveis: `VALIDATE_RUN_SOLS=0` pula a execução das soluções; `RUNDIR` diz onde escrever o relatório
+(padrão: o `run/` ao lado do `mojtools/`; a raiz do workspace sai da posição do checkout, ou de `MOJ_WORKROOT`).
 
 ### `gen-problem-json.sh`: gerar o índice do aluno
 

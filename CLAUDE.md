@@ -314,6 +314,9 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   molde do `TLOVERRIDE`). No JUIZ o `source` segue (calibreitor/build-and-test: lá o autor já roda código no
   host por desenho — `compare.sh`, `prep.sh`). Teste: `test-no-source.sh` (`make test-no-source`), com conf e
   tl envenenados e um inventário por grep.
+- **Nenhum caminho de máquina no código (28/12/2026).** `gen-problem-json.sh`, `gen-problem-owners.sh` e `validate-problem.sh`
+  acham `contests/`, `run/` e `moj-problems/` por `MOJ_WORKROOT` = o diretório que contém o mojtools (env vence; mesmo nome do
+  `cdmoj/server/api/v1/lib/workroot.sh`). Teste: `test-workroot.sh` (`make test-workroot`).
 - **Um renderizador só.** Mexeu no enunciado? é em `render-statement.sh` — o preview, o servido
   e a validação acompanham juntos. Não criar um pandoc paralelo.
 - Exemplos do enunciado vêm **sempre** de `tests/input|output/sample*` (na ordem), nunca do texto.

@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -148,6 +148,11 @@ test-cage-core:
 ##                   bwrap de verdade e user manager, a jaula real
 test-cage-scope:
 	@bash test-cage-scope.sh
+
+## test-workroot — os scripts do servidor acham contests/, run/ e moj-problems/ pela posição do mojtools (MOJ_WORKROOT), sem
+##                 variável nenhuma no ambiente (28/12/2026)
+test-workroot:
+	@bash test-workroot.sh
 
 ## test-images — as imagens do enunciado no tamanho em que aparecem (statement-images.py, 06/12/2026): 2× a largura
 ##               exibida, teto 1600 px, mesmo formato, nunca aumenta, fail-open; e os avisos enunciado-grande/imagem-externa
