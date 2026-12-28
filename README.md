@@ -666,6 +666,10 @@ pipe ele roda mesmo com limite 0): ~0,18 s de parede nos juízes, e com um limit
 Time Limit Exceeded.
 Teste: `test-cage-core.sh`; num juiz, o caso 7 do `stress-cage.sh`.
 
+O tempo de CPU e o sinal de morte por memória são lidos do **escopo do systemd** em que a jaula roda. O `cage-run.sh`
+pede `--expand-environment=no` ao `systemd-run`, porque as versões novas trocam `${VAR}` nos argumentos do comando e a
+leitura cairia no cgroup da máquina inteira. Teste (serve também num juiz): `test-cage-scope.sh`.
+
 ### `calibreitor.sh`: medir o tempo-limite
 
 ```

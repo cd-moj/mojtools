@@ -329,9 +329,15 @@ fi
 # da jaula — o `time` de dentro e o wrapper do cpu.stat/memory.events morrem sem gravar, e o build-and-test não tem
 # como saber que foi memória. Com `continue` o kernel mata só o programa e o resto termina normalmente. O probe é UM
 # (MemoryMax + OOMPolicy); systemd sem OOMPolicy em escopo cai no probe de antes, sem ele.
+# --expand-environment=no (28/12/2026): o systemd novo (medido no 262, Fedora 45) troca ${VAR} nos argumentos do
+# comando do escopo, e o invólucro do cpu.stat/memory.events (CPUWRAP, abaixo) usa ${cg}: virava vazio e o caminho
+# caía no cgroup RAIZ — cpu.stat da máquina inteira (TLCLOCK=cpu: TLE em solução certa) e memory.events perdido (RE
+# no lugar de MLE). O 255 dos juízes já não expande e aceita a opção; systemd que não a conhece cai no probe seguinte.
 SCOPE=""
 if [[ "$USER" != root && -n "$MEMLIMIT" ]] && command -v systemd-run >/dev/null 2>&1; then
-  if systemd-run --user --scope --quiet -p MemoryMax=64M -p OOMPolicy=continue true 2>/dev/null; then
+  if systemd-run --user --scope --quiet --expand-environment=no -p MemoryMax=64M -p OOMPolicy=continue true 2>/dev/null; then
+    SCOPE="systemd-run --user --scope --quiet --expand-environment=no -p MemoryMax=${MEMLIMIT}M -p MemorySwapMax=0 -p OOMPolicy=continue --"
+  elif systemd-run --user --scope --quiet -p MemoryMax=64M -p OOMPolicy=continue true 2>/dev/null; then
     SCOPE="systemd-run --user --scope --quiet -p MemoryMax=${MEMLIMIT}M -p MemorySwapMax=0 -p OOMPolicy=continue --"
   elif systemd-run --user --scope --quiet -p MemoryMax=64M true 2>/dev/null; then
     SCOPE="systemd-run --user --scope --quiet -p MemoryMax=${MEMLIMIT}M -p MemorySwapMax=0 --"

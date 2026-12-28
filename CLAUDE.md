@@ -34,6 +34,10 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   arquivo não grava); o `ulimit -c` do bash conta blocos de 1024, daí o prlimit. Sem prlimit ou com o limite DURO do
   agente já 0: `ulimit -c 0` + aviso no stderr. Testes: `test-cage-core.sh` (cage-run real, bwrap falso) e o caso 7 do
   `stress-cage.sh` (num juiz).
+  **O escopo pede `--expand-environment=no` (28/12/2026)**: o systemd novo (medido no 262) troca `${VAR}` nos argumentos
+  do comando, e o invólucro do `cpu.stat`/`memory.events` usa `${cg}` — lia o cgroup RAIZ (CPU da máquina inteira ⇒ TLE com
+  `TLCLOCK=cpu`; `oom_kill` perdido ⇒ RE no lugar de MLE). O 255 dos juízes não expande e aceita a opção; systemd que
+  não a conhece cai no probe sem ela. Teste: `test-cage-scope.sh` (`make test-cage-scope`; roda também num juiz).
 - `build-and-test.sh <lang> <sol> <pkg> [y]` — compila + roda contra os testes; o veredicto é a
   **última linha** da saída (`FINALRESP`, ex.: `Accepted,100p` — nome + score embutido). Usa
   `lang/<lang>/run.sh` (um por linguagem, mesmo contrato). Além do stdout, grava `report.env`

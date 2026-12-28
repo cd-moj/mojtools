@@ -89,7 +89,8 @@ extensões legadas normalizadas p/ `py` (o lang-dir `py3` é só um symlink de c
 
 - **Limite de memória DURO sem root (cgroup v2):** com `-M <MB>` e agente rodando como usuário
   comum, o `cage-run.sh` envolve o bwrap num scope `systemd-run --user --scope -p MemoryMax=<MB>M
-  -p MemorySwapMax=0` — alocação desenfreada morre NA HORA (antes só existia o MLE por RSS medido
+  -p MemorySwapMax=0` (com `--expand-environment=no`: o systemd novo expandiria o `${cg}` do
+  invólucro que lê o `cpu.stat`; teste `test-cage-scope.sh`) — alocação desenfreada morre NA HORA (antes só existia o MLE por RSS medido
   **depois** da execução, que não contém um estouro rápido). Sem user manager (CI/containers), o
   cage degrada com aviso no stderr p/ o comportamento clássico. O `build-and-test.sh` passa
   `-M max(600, MEMLIMITMB+64)` p/ a execução (root e sem root — o cgroup v1 do root também

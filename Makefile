@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -142,6 +142,12 @@ test-cage-extras:
 ##                  caso 7 do stress-cage.sh confere dentro da jaula de verdade
 test-cage-core:
 	@bash test-cage-core.sh
+
+## test-cage-scope — o CPU e o oom_kill lidos do escopo do systemd são os do programa, com qualquer versão do systemd-run
+##                   (28/12/2026: o novo expandia o ${cg} do invólucro). systemd-run FALSO nos três comportamentos e, com
+##                   bwrap de verdade e user manager, a jaula real
+test-cage-scope:
+	@bash test-cage-scope.sh
 
 ## test-images — as imagens do enunciado no tamanho em que aparecem (statement-images.py, 06/12/2026): 2× a largura
 ##               exibida, teto 1600 px, mesmo formato, nunca aumenta, fail-open; e os avisos enunciado-grande/imagem-externa
