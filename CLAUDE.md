@@ -161,7 +161,7 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   (`examples_present`); `install-interactive.sh` grava `SAMPLE=no`. A mesma regra está no editor web
   (`sampleOff`) e na CLI (`sample_off`) — mexeu numa, mexa nas três.
 - `render-statement.sh <enunf> [fmt=md] [exemplos.html] [titulo] [lang=pt]` — **renderizador único** do
-  enunciado (pandoc standalone, `--mathml --embed-resources`). **= o "Pré-visualizar" do editor
+  enunciado (pandoc standalone, `--mathml`, pela `safe_html_pandoc`). **= o "Pré-visualizar" do editor
   = o HTML servido.** Injeta `<h1 class="moj-title">` do título e remove `% Título` legado. Blocos
   ` ```{.graph} ` (fonte graphviz DOT) viram **SVG inline** via `dot` (lua-filter `graphviz.lua`;
   precisa do `graphviz` na imagem do servidor — degrada p/ código se faltar) — guia `docs/enunciado-grafos.md`.
@@ -175,7 +175,17 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   FAIL-OPEN (sem python3/IM, erro, base64 ruim ⇒ o HTML do pandoc). Cache por imagem em `MOJ_STMT_IMG_CACHE`
   (o render-statement.sh usa `$TMPDIR/moj-stmt-img`). `MOJ_STMT_IMG=0` desliga. O `validate-problem.sh` avisa (soft)
   `enunciado-grande(<KB>KB)` (> `STMT_HEAVY_BYTES`, 500 KB, medido DEPOIS da redução) e `imagem-externa(<n>)` (o
-  pandoc baixa o link na geração). Teste: `test-statement-images.sh` (`make test-images`).
+  servidor baixa o link na geração). Teste: `test-statement-images.sh` (`make test-images`).
+- **HTML DE AUTOR: `safe-html.sh` + `html-safe.lua` (28/12/2026).** Todo texto de autor que vira HTML no servidor passa pela
+  `safe_html_pandoc <embed|link> <pasta> …`: `pandoc --sandbox` (inclusão não lê arquivo), NUNCA `--embed-resources` (é o pandoc quem abriria
+  arquivo e rede, de qualquer atributo que ele conheça), e o `html-safe.lua` como ÚLTIMO filtro, uma lista do que é permitido (etiqueta,
+  atributo, propriedade de estilo, esquema de link). O que não está na lista vira texto. Cada etiqueta crua é ESCRITA de novo, a original nunca
+  passa. Figura: só arquivo regular listado pelo `find` dentro da pasta, em base64; a de link vem pelo `fetch-image.py` (IPv4 público, conexão no
+  endereço conferido, redirecionamento conferido de novo, 8 MB, 10 s, conteúdo de imagem) ou vira link. Modos: `embed` (tudo o que o servidor
+  converte depois), `link` (notícia: quem busca a figura é o navegador), `only` (só as imagens: o HTML pronto que vira ODT no cdmoj). Precisa de
+  uma etiqueta nova? É na lista, com caso no teste. Quem usa: `render-statement.sh`, `stmt_samples_html` e o `render_markdown_html` do cdmoj.
+  **Pacote recebido**: `pkg-links.sh` recusa link simbólico para fora dele (upload do cdmoj e `kattis/import.sh`). Testes: `test-html-safe.sh`
+  (`make test-html-safe`) e, no cdmoj, `smoke-safe-html.sh`.
 - `gen-problem-json.sh <pkg> [id]` — gera o índice servível do treino
   (`contests/treino/var/jsons/<id>.json`): título + autor (arquivo `author`, verbatim) + TL +
   tags + **coleções** (`.moj-meta.json` `collections` — um problema pode estar em várias; VAZIO = a coleção homônima da org, a MESMA regra do `gen-problem-owners.sh`, desde 25/09/2026) +

@@ -14,6 +14,7 @@ else
   mkdir -p "$WORK/x"
   if [[ "$(head -c2 "$SRC" 2>/dev/null)" == "PK" ]]; then unzip -qq -o "$SRC" -d "$WORK/x" 2>/dev/null || { echo "zip inválido" >&2; exit 1; }
   else tar -xf "$SRC" -C "$WORK/x" --no-same-owner 2>/dev/null || { echo "arquivo inválido" >&2; exit 1; }; fi
+  bash "$(dirname "${BASH_SOURCE[0]}")/../pkg-links.sh" "$WORK/x" >&2 || { echo "o pacote tem link simbólico que aponta para fora dele" >&2; exit 1; }
   root="$WORK/x"
 fi
 py="$(find "$root" -maxdepth 3 -name problem.yaml 2>/dev/null | head -1)"

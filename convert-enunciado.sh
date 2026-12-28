@@ -19,10 +19,10 @@ for e in tex org md; do [[ -f "$DOC/enunciado.$e" ]] && { src="$DOC/enunciado.$e
 tmp="$(mktemp)" out="$(mktemp)"
 case "$fmt" in
   md)  cat "$src" > "$tmp" ;;
-  org) pandoc -f org -t gfm "$src" 2>/dev/null > "$tmp" ;;
+  org) pandoc --sandbox -f org -t gfm "$src" 2>/dev/null > "$tmp" ;;
   tex) # neutraliza macros próprias antes do pandoc (\arquivoProblema some; \section* -> \section)
        sed -E -e 's/\\arquivoProblema\{[^}]*\}//g' -e 's/\\section\*\{/\\section{/g' "$src" \
-         | pandoc -f latex -t gfm 2>/dev/null > "$tmp" ;;
+         | pandoc --sandbox -f latex -t gfm 2>/dev/null > "$tmp" ;;
 esac
 
 # normaliza cabeçalhos de seção -> canônico

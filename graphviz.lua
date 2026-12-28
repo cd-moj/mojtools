@@ -14,10 +14,13 @@
 --   ```
 -- Atributos: `.center` centraliza; `caption="…"` vira rótulo acessível
 -- (aria-label, invisível — igual ao comportamento antigo); `prog="neato"`
--- troca o layout (default `dot`).
+-- troca o layout (default `dot`): só os programas do graphviz da lista abaixo.
+-- O SVG passa depois pelo html-safe.lua, como qualquer HTML do autor.
+local PROGS = {dot = true, neato = true, fdp = true, sfdp = true, circo = true, twopi = true, osage = true, patchwork = true}
 function CodeBlock(el)
   if not el.classes:includes("graph") then return nil end
   local prog = el.attributes["prog"] or "dot"
+  if not PROGS[prog] then return nil end
   local ok, svg = pcall(pandoc.pipe, prog, {"-Tsvg"}, el.text)
   if not ok then
     io.stderr:write("graphviz.lua: '" .. prog .. "' falhou; bloco .graph deixado como codigo\n")

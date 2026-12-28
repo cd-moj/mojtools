@@ -60,7 +60,9 @@ texto DOT dentro de um `<pre>`.
 ## Detalhe técnico
 
 O mecanismo é o lua-filter `mojtools/graphviz.lua`, ligado na chamada do `pandoc` dentro do
-`render-statement.sh` (`--lua-filter`). Ele gera o SVG **inline** (sem arquivo de imagem no pacote,
+`render-statement.sh` (`--lua-filter`). O `prog` só aceita os programas do graphviz (`dot`, `neato`, `fdp`, `sfdp`,
+`circo`, `twopi`, `osage`, `patchwork`); com outro nome o bloco fica como código. O SVG passa depois pelo
+`html-safe.lua`, como todo HTML do enunciado: link e imagem dentro do desenho não saem. Ele gera o SVG **inline** (sem arquivo de imagem no pacote,
 logo **não** entra no `tl-checksum` e não dispara recalibração). Isto substitui o mecanismo antigo do
 repo `moj-problems` (um `.pandocfilters/graphviz.py` com pygraphviz, chamado pelo Makefile), que a
 migração para o formato canônico havia deixado para trás.

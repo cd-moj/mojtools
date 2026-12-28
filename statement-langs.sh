@@ -28,6 +28,7 @@
 
 : "${STMT_LANGS_ALL:=pt en es}"
 
+declare -F safe_html_pandoc >/dev/null || source "$(dirname "${BASH_SOURCE[0]}")/safe-html.sh"   # a nota de exemplo é texto do autor
 stmt_langs_all(){ printf '%s' "$STMT_LANGS_ALL"; }
 stmt_lang_ok(){ case " $STMT_LANGS_ALL " in *" $1 "*) return 0;; *) return 1;; esac; }
 
@@ -126,7 +127,7 @@ stmt_samples_json(){
   while IFS= read -r s; do
     [[ -n "$s" && "$s" != */* ]] || continue
     in="$pkg/tests/input/$s"; out="$pkg/tests/output/$s"
-    [[ -f "$in" && -f "$out" ]] || continue
+    [[ -f "$in" && ! -L "$in" && -f "$out" && ! -L "$out" ]] || continue
     si="$(_stmt_fsize "$in")"; so="$(_stmt_fsize "$out")"
     if (( si > STMT_SAMPLE_JSON_MAX_BYTES || so > STMT_SAMPLE_JSON_MAX_BYTES )); then
       jq -cn --arg n "$s" --argjson sz "$(( si + so ))" '{name:$n, size:$sz, too_big:true}' >> "$acc"
@@ -151,7 +152,7 @@ stmt_samples_html(){
     return 0; }
   for s in "${S[@]}"; do
     in="$pkg/tests/input/$s"; out="$pkg/tests/output/$s"
-    if [[ -f "$in" && -f "$out" ]]; then
+    if [[ -f "$in" && ! -L "$in" && -f "$out" && ! -L "$out" ]]; then
       # data-sample/data-kind: o gancho do botão "Copiar" da web (só marcação; o nome saneado p/ atributo)
       sa="${s//[^A-Za-z0-9._-]/_}"
       body+="<div class=\"moj-exemplo\"><h3>$l_in</h3>$(_blk "$in" input)"
@@ -160,7 +161,7 @@ stmt_samples_html(){
       if nf="$(stmt_note_file "$pkg" "$s" "$lang")"; then note="$(cat "$nf")"
       elif [[ -f "$notesf" ]]; then note="$(jq -r --argjson k "$i" '.[$k] // ""' "$notesf" 2>/dev/null)"; fi   # legado, por índice
       if [[ -n "$note" ]]; then
-        nh="$(printf '%s' "$note" | pandoc -f markdown -t html --embed-resources --resource-path="$pkg/docs" 2>/dev/null)"
+        nh="$(printf '%s' "$note" | safe_html_pandoc embed "$pkg/docs" -f markdown)"
         [[ -n "$nh" ]] || nh="<p>$(printf '%s' "$note" | _stmt_esc)</p>"
         body+="<div class=\"moj-exemplo-nota\"><h3>$l_note</h3>$nh</div>"
       fi

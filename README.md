@@ -838,8 +838,11 @@ Se o problema é privado, o JSON vai só para `jsons-private/`, e o do `jsons/` 
 render-statement.sh <arquivo-do-enunciado> [formato] [html-dos-exemplos] [título] [idioma]
 ```
 
-Escreve o HTML completo no stdout. Usa pandoc com `--mathml` (a matemática vira MathML de verdade) e
-`--embed-resources` (as imagens entram embutidas, o HTML é autocontido). Injeta o `<h1>` a partir do
+Escreve o HTML completo no stdout. Usa pandoc com `--mathml` (a matemática vira MathML de verdade), sempre pela
+`safe_html_pandoc` (`safe-html.sh`): leitura em `--sandbox` (inclusão do org e do LaTeX não lê arquivo) e saída pelo
+filtro `html-safe.lua`, que só deixa passar o HTML de uma lista e embute as imagens que são arquivo de `docs/` (a de um
+link é baixada pelo `fetch-image.py`, só de endereço público). Etiqueta fora da lista vira texto. Enunciado ou `docs/`
+que seja link simbólico: rc 1. Teste: `make test-html-safe`. Injeta o `<h1>` a partir do
 **título**, que é um argumento, e remove um `% Título` legado da primeira linha. O 5º argumento é o
 **idioma** (`pt`, `en`, `es`; default `pt`) e só define o `<html lang>` — a tradução mora no arquivo
 que você passa e os rótulos dos exemplos vêm prontos no HTML dos exemplos. Blocos de código
@@ -849,7 +852,13 @@ ver **[docs/enunciado-grafos.md](docs/enunciado-grafos.md)**.
 **Este é o único renderizador de enunciado do MOJ.** O botão "Pré-visualizar" do editor, o HTML que o
 aluno lê e o que a validação confere passam todos por aqui. Se você precisa mudar como o enunciado é
 renderizado, é neste arquivo, e a mudança vale para os três de uma vez. Não crie um segundo pandoc por
-fora.
+fora. Texto de autor que vira HTML em outro lugar (nota de exemplo, notícia, documento da prova) usa a mesma
+`safe_html_pandoc`.
+
+### `pkg-links.sh`: os links simbólicos de um pacote recebido
+
+`pkg-links.sh <pasta>` lista os links simbólicos que apontam para fora da pasta e sai com rc 1 se houver algum. O upload
+do servidor e o `kattis/import.sh` o rodam antes de ler o pacote.
 
 **As imagens saem no tamanho em que aparecem.** Depois do pandoc, o `statement-images.py` reduz cada imagem
 embutida a **2× a largura em que ela aparece** (o atributo `width` do autor, ou a coluna do enunciado quando

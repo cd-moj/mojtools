@@ -21,8 +21,8 @@ kt_problem_yaml "$collect" "$uuid" "$REPO" > "$STG/problem.yaml" || { echo "falh
 mkdir -p "$STG/statement"; ef=""; for e in md org tex; do [[ -f "$PKG/docs/enunciado.$e" ]] && { ef="$e"; break; }; done
 SLANG="$MOJ_STATEMENT_LANG"
 if [[ "$ef" == md ]]; then cp "$PKG/docs/enunciado.md" "$STG/statement/problem.$SLANG.md"
-elif [[ "$ef" == org ]]; then pandoc -f org -t commonmark "$PKG/docs/enunciado.org" -o "$STG/statement/problem.$SLANG.md" 2>/dev/null || cp "$PKG/docs/enunciado.org" "$STG/statement/problem.$SLANG.md"
-elif [[ "$ef" == tex ]]; then pandoc -f latex -t commonmark "$PKG/docs/enunciado.tex" -o "$STG/statement/problem.$SLANG.md" 2>/dev/null && NOTES+=("tex->md: revise macros próprias") || { cp "$PKG/docs/enunciado.tex" "$STG/statement/problem.$SLANG.tex"; NOTES+=("tex copiado cru (curar)"); }
+elif [[ "$ef" == org ]]; then pandoc --sandbox -f org -t commonmark "$PKG/docs/enunciado.org" -o "$STG/statement/problem.$SLANG.md" 2>/dev/null || cp "$PKG/docs/enunciado.org" "$STG/statement/problem.$SLANG.md"
+elif [[ "$ef" == tex ]]; then pandoc --sandbox -f latex -t commonmark "$PKG/docs/enunciado.tex" -o "$STG/statement/problem.$SLANG.md" 2>/dev/null && NOTES+=("tex->md: revise macros próprias") || { cp "$PKG/docs/enunciado.tex" "$STG/statement/problem.$SLANG.tex"; NOTES+=("tex copiado cru (curar)"); }
 else NOTES+=("sem enunciado"); fi
 # imagens do docs/
 set +o noglob; shopt -s nullglob
