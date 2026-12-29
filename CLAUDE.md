@@ -189,6 +189,12 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   uma etiqueta nova? É na lista, com caso no teste. Quem usa: `render-statement.sh`, `stmt_samples_html` e o `render_markdown_html` do cdmoj.
   **Pacote recebido**: `pkg-links.sh` recusa link simbólico para fora dele (upload do cdmoj e `kattis/import.sh`). Testes: `test-html-safe.sh`
   (`make test-html-safe`) e, no cdmoj, `smoke-safe-html.sh`.
+- **QUEM ABRE ARQUIVO DE ALGUÉM RODA PRESO: `confine.py` + `confine.sh` (28/12/2026; ideia do Ribas de isolar quem cuida de problema).** Prefixo
+  `"${CONFINE[@]}" --rw <pasta> --ro <arquivo> -- programa …`: Landlock (arquivos, portas TCP) + seccomp (soquetes, io_uring) + ambiente filtrado; só stdin, stdout e stderr atravessam. LibreOffice leva `--office` (soquete de nome fixo no `/tmp`).
+  Script novo que chame pandoc, magick, soffice, gs, tar, unzip… passa por ele: o `test-confine.sh` tem o inventário e reprova a chamada direta.
+  Vale também no juiz (`gen-report.sh`: o `.org` leva a saída do aluno). Sem Landlock: roda solto com aviso, menos com `MOJ_CONFINE=must`, que é o do
+  servidor. O contexto do compilador e da solução continua sendo o `cage-run.sh` (bwrap). ⚠ `tmpfile()` da libc usa o `/tmp` fixo, que fica fechado: o paps
+  0.8 saía com rc 0 e VAZIO. Confira a saída, nunca só o rc. Teste: `test-confine.sh` (`make test-confine`; também na imagem).
 - `gen-problem-json.sh <pkg> [id]` — gera o índice servível do treino
   (`contests/treino/var/jsons/<id>.json`): título + autor (arquivo `author`, verbatim) + TL +
   tags + **coleções** (`.moj-meta.json` `collections` — um problema pode estar em várias; VAZIO = a coleção homônima da org, a MESMA regra do `gen-problem-owners.sh`, desde 25/09/2026) +

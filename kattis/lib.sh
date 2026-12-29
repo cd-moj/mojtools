@@ -4,6 +4,7 @@
 : "${KT_LICENSE:=unknown}"              # license default no export
 : "${KATTIS_FORMAT_VERSION:=2025-09}"
 KT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$KT_DIR/../confine.sh"          # tar, unzip e pandoc leem o arquivo de alguém: rodam presos
 
 have_py(){ command -v python3 >/dev/null && python3 -c 'import yaml' >/dev/null 2>&1; }
 

@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -158,6 +158,11 @@ test-workroot:
 ##                  fetch-image.py, pkg-links.sh; 28/12/2026)
 test-html-safe:
 	@bash test-html-safe.sh
+
+## test-confine — o conversor que abre arquivo de alguém só alcança a pasta de trabalho dele (confine.py, confine.sh; 28/12/2026): arquivos, rede,
+##                soquetes, ambiente, e os conversores daqui passando por ele. Precisa de um kernel com Landlock.
+test-confine:
+	@bash test-confine.sh
 
 ## test-images — as imagens do enunciado no tamanho em que aparecem (statement-images.py, 06/12/2026): 2× a largura
 ##               exibida, teto 1600 px, mesmo formato, nunca aumenta, fail-open; e os avisos enunciado-grande/imagem-externa

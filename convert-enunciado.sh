@@ -12,6 +12,7 @@ set -u
 PKG="${1:?uso: convert-enunciado.sh <pkgdir> [--write]}"; PKG="$(cd "$PKG" 2>/dev/null && pwd)" || exit 1
 WRITE=0; [[ "${2:-}" == "--write" ]] && WRITE=1
 DOC="$PKG/docs"
+source "$(dirname "$(readlink -f "$0")")/confine.sh"
 src=""; fmt=""
 for e in tex org md; do [[ -f "$DOC/enunciado.$e" ]] && { src="$DOC/enunciado.$e"; fmt="$e"; break; }; done
 [[ -n "$src" ]] || { echo "convert: sem docs/enunciado.{tex,org,md} em $PKG" >&2; exit 1; }
@@ -19,10 +20,10 @@ for e in tex org md; do [[ -f "$DOC/enunciado.$e" ]] && { src="$DOC/enunciado.$e
 tmp="$(mktemp)" out="$(mktemp)"
 case "$fmt" in
   md)  cat "$src" > "$tmp" ;;
-  org) pandoc --sandbox -f org -t gfm "$src" 2>/dev/null > "$tmp" ;;
+  org) "${CONFINE[@]}" -- pandoc --sandbox -f org -t gfm < "$src" 2>/dev/null > "$tmp" ;;
   tex) # neutraliza macros próprias antes do pandoc (\arquivoProblema some; \section* -> \section)
        sed -E -e 's/\\arquivoProblema\{[^}]*\}//g' -e 's/\\section\*\{/\\section{/g' "$src" \
-         | pandoc --sandbox -f latex -t gfm 2>/dev/null > "$tmp" ;;
+         | "${CONFINE[@]}" -- pandoc --sandbox -f latex -t gfm 2>/dev/null > "$tmp" ;;
 esac
 
 # normaliza cabeçalhos de seção -> canônico

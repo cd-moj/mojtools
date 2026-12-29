@@ -832,6 +832,31 @@ arquivo privado reapareça no diretório público por qualquer caminho.
 
 Se o problema é privado, o JSON vai só para `jsons-private/`, e o do `jsons/` é removido.
 
+### `confine.py` e `confine.sh`: prender um conversor
+
+```
+source confine.sh
+"${CONFINE[@]}" [--rw PASTA]… [--ro CAMINHO]… [--sym] [--office] [--net] [--env NOME]… -- programa args…
+```
+
+Todo programa que **abre arquivo de alguém** (pandoc, `dot`, ImageMagick, LibreOffice, ghostscript, `tar`, `unzip`…) roda por aqui. Ele só
+enxerga os programas e bibliotecas do sistema, o código do mojtools, o que `--ro` e `--rw` derem, e escreve só nas pastas `--rw`. Não tem rede
+(`--net` libera as portas 80 e 443 e a resolução de nomes, para a figura de link), não fala com serviço local e não recebe o ambiente de quem
+chamou, só uma lista curta. Quem impõe é o kernel (Landlock para arquivos, seccomp para soquetes); os filhos herdam e não há como desfazer. Custo:
+a largada de um python. `--sym` deixa criar link simbólico (extrair pacote). `--office` é do LibreOffice: ele cria um soquete com nome fixo direto
+no `/tmp`, e sem a opção não converte nada.
+
+| `MOJ_CONFINE` | O que acontece |
+|---|---|
+| vazia | prende; em sistema sem Landlock (Mac, kernel antigo), roda solto e avisa no stderr |
+| `must` (o servidor, pelo `lib/confine.sh` do cdmoj) | sem Landlock, ou com o de um kernel anterior ao 6.2 (6.7 com `--net`), **não** executa: sai 126 |
+| `off` | não prende |
+
+`MOJ_CONFINE_RO` (caminhos separados por `:`) acrescenta leitura. Três avisos para quem for usar: do que já está aberto só passam stdin, stdout e
+stderr (`<`, `>`), então `<(…)` não serve de argumento; `TMPDIR` e `HOME` passam a ser a primeira pasta `--rw`, e o `/tmp` de todos fica fechado, então programa que ignora o `TMPDIR`
+fica sem temporário e às vezes sai com 0 sem escrever nada (confira a saída); e a pessoa ainda consegue saber se um caminho **existe**, só não
+consegue abri-lo. Teste: `make test-confine`.
+
 ### `render-statement.sh`: renderizar o enunciado
 
 ```

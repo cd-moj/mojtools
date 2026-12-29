@@ -24,7 +24,7 @@
 # Ambiente: MOJ_STMT_IMG=0 desliga; MOJ_STMT_IMG_FACTOR (2), MOJ_STMT_IMG_MAX (1600 px), MOJ_STMT_IMG_COLUMN (800 px:
 # a coluna do enunciado, `max-width:52rem` no CSS do render-statement.sh), MOJ_STMT_IMG_CACHE (diretório de cache por
 # imagem; vazio = sem cache). Usa só a stdlib e o `convert` (ImageMagick), que a imagem do servidor já tem.
-import base64, hashlib, json, os, re, shutil, struct, subprocess, sys
+import base64, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile
 
 FACTOR = float(os.environ.get('MOJ_STMT_IMG_FACTOR') or 2)
 MAXW = int(os.environ.get('MOJ_STMT_IMG_MAX') or 1600)
@@ -32,6 +32,7 @@ COLUMN = int(os.environ.get('MOJ_STMT_IMG_COLUMN') or 800)
 RECOMPRESS_OVER = 256 * 1024
 MAX_PIXELS = int(os.environ.get('MOJ_STMT_IMG_MAX_PIXELS') or 50_000_000)   # acima: fica como está (não segura um worker da API)
 CACHE = os.environ.get('MOJ_STMT_IMG_CACHE', '')
+HERE = os.path.dirname(os.path.realpath(__file__))
 CONVERT = shutil.which('magick') or shutil.which('convert')   # IM7 tem os dois (o convert avisa "deprecated"); IM6, só o convert
 
 IMG_TAG = re.compile(r'<img\b[^>]*>', re.I)
@@ -124,7 +125,9 @@ def shrink(raw, fmt, target, natw):
         args = ['jpeg:-', '-auto-orient', '+profile', '*', '-resize', '%dx>' % target] + dargs + \
                ['-quality', '85', '-sampling-factor', '4:2:0', 'jpeg:-']
     try:
-        out = subprocess.run([CONVERT] + args, input=raw, capture_output=True, timeout=30).stdout
+        with tempfile.TemporaryDirectory(prefix='moj-img-') as d:      # preso (confine.py): só enxerga esta pasta vazia
+            out = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'confine.py'), '--rw', d, '--', CONVERT] + args,
+                                 input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30).stdout
     except Exception:
         return None
     if not out:

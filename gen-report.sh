@@ -499,7 +499,8 @@ HTML_OK=0
 if command -v pandoc >/dev/null 2>&1; then
   EMBED=(--self-contained)
   pandoc --help 2>/dev/null | grep -q -- '--embed-resources' && EMBED=(--embed-resources --standalone)
-  if pandoc "$ORG" -f org -t html5 -s --toc --toc-depth=2 "${EMBED[@]}" \
+  source "$(dirname "${BASH_SOURCE[0]}")/confine.sh"   # o .org leva a saída do programa do aluno: o pandoc só enxerga a pasta desta submissão
+  if "${CONFINE[@]}" --rw "$wb" -- pandoc "$ORG" -f org -t html5 -s --toc --toc-depth=2 "${EMBED[@]}" \
        --include-in-header="$CSPFILE" \
        --metadata title="Report — ${PROBLEM:-?} (${LANGUAGE:-?}) — ${FINALRESP:-}" \
        -o "$HTML" 2>> "$wb/gen-report.err" && [[ -s "$HTML" ]]; then
