@@ -121,7 +121,10 @@ ck "convert-enunciado.sh" 'sonda bash convert-enunciado.sh "$W/pk"'
 ck "a sonda enxerga quando nada prende" '! MOJ_CONFINE=off sonda bash convert-enunciado.sh "$W/pk"'
 rm -f "$W/b/vazou"
 # inventário: nenhum conversor chamado direto nos scripts do mojtools (comentário, teste e mensagem não contam)
-O="$(grep -nE '(^|[|;&(!]|then|else|do|exec)[[:space:]]*(MOJ_[A-Z_]+=[^ ]+ +)*(pandoc|magick|convert|soffice|gs|qpdf|pdfinfo|pdfunite|unzip|tar) ' \
+# (timeout 20 pandoc …, nice …, xargs …: quem roda outro programa não o esconde)
+solto(){ grep -nE '(^|[|;&(!{]|then|else|do|exec)[[:space:]]*([A-Z_]+=[^ ]+ +)*(command +)?((timeout|nice|ionice|taskset|setsid|nohup|stdbuf|env|xargs|prlimit|time)( +[^ |;&]+)* +)?(pandoc|magick|convert|soffice|gs|qpdf|pdfinfo|pdfunite|unzip|tar) ' "$@"; }
+for l in 'x | pandoc -f x' 'timeout "$W" pandoc -f x' 'ls | xargs -0 magick a'; do ck "o inventário enxerga: $l" '[[ -n "$(solto <<<"$l")" ]]'; done
+O="$(solto \
       ./*.sh kattis/*.sh fn/*.sh testlib/*.sh interactive/*.sh 2>/dev/null | grep -vE '^[^:]*(test-|make-sysroot|check-deps)|:[0-9]+:[[:space:]]*#|tex\) # |--help|tar -C "\$WORK" -czf')"
 ck "nenhum conversor chamado direto" '[[ -z "$O" ]]'
 echo "RESULT: $P passed, $F failed"; (( F == 0 ))
