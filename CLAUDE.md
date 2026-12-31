@@ -50,6 +50,20 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   executado); vazio = sem grupos) e `CORRECT`/`TOTALTESTS`. O `FINALRESP`/contrato do stdout
   **não muda** (compat; em problema com grupos a forma é a do `score-summary.sh`, abaixo). O banner
   do `report.html` mostra o **`VERDICT_CANON`** + detalhe (pct de testes ou pontos/grupos).
+- **O COMPARADOR DO PACOTE RODA NA JAULA DELE: `compare-cage.sh` (31/12/2026; pergunta do Ribas: "o checker roda na
+  jaula?").** `scripts/compare.sh`, checker testlib e `output_validator` do Kattis são código do AUTOR. O `build-and-test.sh`
+  chama `prepare` uma vez por julgamento (compila o checker pela `checker-bridge.sh --build`, monta os argumentos do bwrap em
+  `$workdirbase/.compare-jail`) e `run` a cada teste. Lá dentro: a rootfs, o `~/rootfs-extras` do juiz (SEMPRE: o `prep.sh`
+  que o pede é por linguagem, o compare é um só), o pacote em `/tmp/pkg` e os três arquivos, tudo somente leitura; sem rede, sem o ambiente do juiz, uid 65534; 60 s (`MOJ_COMPARE_TL`), 2 GB (`MOJ_COMPARE_MEMMB`), 512
+  processos, log de 16 MB; 3 estouros de tempo = os testes que faltam são UE sem rodar. Só 4/5/6 valem, e voltam somados de
+  100: um 4 do bwrap ou do systemd-run nunca vira AC. **Comparador NOSSO, reconhecido pelo CONTEÚDO** (`lang/compare.sh`,
+  stub do interativo), roda direto (o diff padrão não paga os ~50 ms da jaula por teste), em `LC_ALL=C.UTF-8`.
+  **Reprodutível** (pedido do Ribas): programas da ROOTFS e locale C.UTF-8 fixo. O `awk` do comparador é o **gawk** (bind sobre
+  o `/usr/bin/mawk`), o do ALUNO segue o mawk: o mawk lê `nan`/`inf`/`0x10` como número e um `nan` impresso passava na tolerância. O
+  `sysroot/Containerfile` traz gawk, bc e jq; rootfs sem eles (`RAIZ_TEM`) = programas do host, e o `check-deps.sh` avisa.
+  Ferramenta nova para compare entra no Containerfile E no `RAIZ_TEM`. ⚠ Suíte que copia o `build-and-test.sh` para um diretório
+  falso copia também a `compare-cage.sh`. Seguem no HOST, com código do autor: `conf`, `prep.sh`, `summary.sh` e o
+  `validator.cpp`. Teste: `test-compare-cage.sh` (`make test-compare-cage`; com `CAGE_ROOT` novo, antigo e vazio).
 - **Paralelismo dos testes (24/09/2026)** no `build-and-test.sh`: cada teste roda em **k CPUs**
   (`CPUNEEDED` do conf, 1..64, default 1) e até **P** ao mesmo tempo. O AGENTE manda pelo ambiente
   e o ambiente VENCE conf/nproc: `MOJ_TEST_CPUS=k`, `MOJ_PARALLEL=P`, `MOJ_CPU_GROUPS="c0,c1|c2,c3|…"`
@@ -290,8 +304,8 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   commitar binário de checker** (padrão antigo deprecado; o validate avisa). Guia de autoria:
   `docs/checker-testlib.md`; técnico: `testlib/README.md`.
 - **DRIVER CANÔNICO NO PACOTE = STUB, NUNCA CÓPIA** (regra, e ela é cara de aprender): o que
-  roda **no HOST** — `scripts/compare.sh` (checker/interativo), `scripts/<lang>/prep.sh`,
-  `scripts/summary.sh` — vai p/ o pacote como um **stub de ~10 linhas** que chama o canônico do
+  roda **fora da jaula do aluno** — `scripts/compare.sh` (checker/interativo; na jaula do comparador, que enxerga as
+  pontes em `/tmp/mojtools`), `scripts/<lang>/prep.sh`, `scripts/summary.sh` — vai p/ o pacote como um **stub de ~10 linhas** que chama o canônico do
   mojtools (`testlib/compare-stub.sh`, `interactive/{prep,compare,summary}-stub.sh`; o
   `build-and-test.sh` **exporta `MOJTOOLS_DIR`**). Só o que **entra na JAULA**
   (`scripts/<lang>/{run,compile}.sh`) é **cópia real** — lá dentro o mojtools não existe.
@@ -350,7 +364,7 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   `source` executa `X=$(…)` com o usuário da API — o `kt_collect` fazia isso e o fallback do
   `gen-problem-json.sh` fazia com o `tl`. Leia por regex (`kt_conf_json` em `kattis/lib.sh`, ou o `sed` no
   molde do `TLOVERRIDE`). No JUIZ o `source` segue (calibreitor/build-and-test: lá o autor já roda código no
-  host por desenho — `compare.sh`, `prep.sh`). Teste: `test-no-source.sh` (`make test-no-source`), com conf e
+  host por desenho — `prep.sh`, `summary.sh`; o `compare.sh` vai na jaula). Teste: `test-no-source.sh` (`make test-no-source`), com conf e
   tl envenenados e um inventário por grep.
 - **Nenhum caminho de máquina no código (28/12/2026).** `gen-problem-json.sh`, `gen-problem-owners.sh` e `validate-problem.sh`
   acham `contests/`, `run/` e `moj-problems/` por `MOJ_WORKROOT` = o diretório que contém o mojtools (env vence; mesmo nome do

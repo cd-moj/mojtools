@@ -70,10 +70,12 @@ saída do programa e a saída esperada, para quem lê não depender só da mensa
 
 ## Onde compila e onde cacheia
 
-- O compare roda **FORA da jaula, no host do juiz**. Compila com o **`g++` do host** se
-  houver; senão — **o caso normal num juiz**, que só tem compilador na rootfs — com o **`g++`
-  do `CAGE_ROOT` via `bwrap`, estático** (o binário roda no host). Os dois caminhos são dep
-  DURA no `check-deps.sh`: sem nenhum, todo problema com checker daria UE.
+- O checker roda **na jaula do comparador** (`compare-cage.sh`): enxerga o pacote e os três arquivos,
+  somente leitura, sem rede, com teto de tempo e memória. Quem compila é a ponte, **antes dos testes**
+  (`checker-bridge.sh --build`), também numa jaula: com o **`g++` da rootfs** (`CAGE_ROOT`, estático)
+  quando ela existe — **o caso normal num juiz** —, senão com o do host. Nos testes a ponte recebe o
+  binário pronto (`MOJ_CHECKER_BIN`). Os dois caminhos são dep DURA no `check-deps.sh`: sem nenhum, todo
+  problema com checker daria UE.
   **No `bwrap`, tudo entra sob `/tmp`** (o `--tmpfs`) — a rootfs é `/` READ-ONLY, e bindar um
   caminho do host lá dentro faz o `bwrap` tentar criar o mountpoint na raiz RO. Mesmo padrão
   do `cage-run.sh`.
@@ -82,7 +84,8 @@ saída do programa e a saída esperada, para quem lê não depender só da mensa
   checksum do juiz do do servidor. O hash cobre fonte+testlib+**compilador que vai compilar**
   (host ou rootfs): mudou o `checker.cpp` ⇒ recompila (e o tl-checksum muda via
   `scripts/checker.cpp` ⇒ recalibra). A compilação é protegida por `flock` (o juiz tem vários
-  slots: sem trava, um slot apagava o binário que o outro acabara de gravar).
+  slots: sem trava, um slot apagava o binário que o outro acabara de gravar). `.checker-cache` que é
+  link simbólico = UE.
 - Compila com `-include cassert -include cstring -include cstdint`: o `<bits/stdc++.h>` do
   **gcc ≥ 15** não puxa mais esses cabeçalhos transitivamente e muitos checkers do Polygon
   usam `assert()`/`memset()` sem incluir — sem isso, não compilam ⇒ UE em todo teste.

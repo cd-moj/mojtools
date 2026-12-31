@@ -170,6 +170,9 @@ O juiz compila o checker sozinho na primeira correção (cache em `.checker-cach
 fora do pacote versionado) e recompila quando `scripts/checker.cpp` muda — o que também
 muda o checksum do pacote e dispara recalibração, como qualquer mudança de `scripts/`.
 
+O checker roda numa **jaula própria**: lê o pacote e os três arquivos, não grava neles, não tem
+rede, e tem 60 s e 2 GB por teste. Passar disso é erro de juiz (UE), nunca erro do aluno.
+
 ## Erros comuns
 
 - **Commitar o binário do checker** como `scripts/compare.sh` (o padrão antigo, ELFs de

@@ -40,6 +40,10 @@ ancestral symlink/ilegível, nome com espaço ou curinga (o argv do bwrap é mon
 path …` é OUTRA coisa: o diretório não existe no HOST do juiz (camada não provisionada). Testes: `test-cage-extras.sh`
 (ordem dos argumentos, bwrap falso) e, num juiz, `CAGE_ROOT=<rootfs> bash test-cage-extras-real.sh` (bwrap de verdade).
 
+**A jaula do comparador** (`compare-cage.sh`, 31/12/2026) usa a mesma rootfs, com outra montagem: o pacote e os três arquivos
+da comparação entram somente leitura, com o `~/rootfs-extras` do juiz, e o `awk` é o gawk (o do aluno segue o mawk). Por isso a rootfs traz `gawk`, `bc` e
+`jq`. Detalhes no `README.md`.
+
 ## Como escolher a raiz
 
 | Onde | Como | Efeito |

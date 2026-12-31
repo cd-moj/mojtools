@@ -8,6 +8,11 @@
 # Uso:  checker-bridge.sh [--pkg <dir do pacote>] <team_output> <answer> <input>
 #       sem --pkg: deriva o pacote de $0/.. — COMPAT com o padrão antigo (bridge COPIADA
 #       como scripts/compare.sh).
+#       checker-bridge.sh --build --pkg <dir do pacote>: só compila e imprime o caminho do binário.
+#
+# ONDE RODA: o build-and-test chama o compare.sh DENTRO da jaula (compare-cage.sh). A compilação é antes dos testes
+# (--build, o g++ também numa jaula); dentro da jaula a ponte recebe o binário pronto em MOJ_CHECKER_BIN. Chamada à mão,
+# fora do juiz, ela compila e roda ali mesmo.
 #
 # O MOJ chama:      compare.sh <team_output> <answer> <input>   -> exit 4=AC 5=AC,PE 6=WA (outros=UE)
 # O testlib quer:   checker <input> <team_output> <answer>      -> exit 0=ok 1=wa 2=pe 3=fail
@@ -18,21 +23,23 @@
 #
 # O fonte viaja no pacote (scripts/checker.cpp, testlib PADRÃO — sem -DBOCA_SUPPORT); o
 # testlib.h vem VENDORADO no mojtools (testlib/testlib.h; um scripts/testlib.h local, se
-# existir, tem precedência). Compila no juiz na 1ª comparação (o compare roda FORA da jaula)
-# e cacheia o binário FORA de scripts/ (não entra no tl-checksum). Guia de autoria:
+# existir, tem precedência). Compila no juiz no 1º julgamento e cacheia o binário FORA de scripts/ (não entra no tl-checksum). Guia de autoria:
 # mojtools/docs/checker-testlib.md.
 set -u
 
-PKG=""
+PKG=""; BUILD=0
+[[ "${1:-}" == --build ]] && { BUILD=1; shift; }
 [[ "${1:-}" == --pkg ]] && { PKG="${2:?--pkg precisa do diretório do pacote}"; shift 2; }
-TEAM="${1:?}"; ANS="${2:?}"; IN="${3:?}"
+if (( BUILD )); then [[ -n "$PKG" ]] || { echo "checker-bridge: --build precisa do --pkg"; exit 7; }
+else TEAM="${1:?}"; ANS="${2:?}"; IN="${3:?}"; fi
 [[ -n "$PKG" ]] || PKG="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)"   # compat: bridge copiada no pacote
 
+BIN="${MOJ_CHECKER_BIN:-}"
+if [[ -z "$BIN" ]]; then
 SRC="$PKG/scripts/checker.cpp"
 [[ -f "$SRC" ]] || { echo "checker-bridge: scripts/checker.cpp não existe no pacote ($PKG)"; exit 7; }
 
-# testlib.h: override do pacote > vendorado do mojtools (o build-and-test roda o compare
-# com CWD = diretório do mojtools e EXPORTA MOJTOOLS_DIR)
+# testlib.h: override do pacote > vendorado do mojtools (o build-and-test EXPORTA MOJTOOLS_DIR)
 MOJTOOLS_DIR="${MOJTOOLS_DIR:-$PWD}"
 TESTLIB="$PKG/scripts/testlib.h"
 [[ -f "$TESTLIB" ]] || TESTLIB="$MOJTOOLS_DIR/testlib/testlib.h"
@@ -45,50 +52,60 @@ CFLAGS=(-O2 -std=gnu++17 -include cassert -include cstring -include cstdint)
 
 # Cache do binário FORA de scripts/ (o tl-checksum cobre scripts/*: binário lá dentro
 # divergiria o checksum do juiz do do servidor). Chave = fonte + testlib + o COMPILADOR que
-# de fato vai compilar. Num juiz não há g++ no host (`g++ --version` vazio): sem a rootfs na
-# chave, o binário sobreviveria a uma troca de rootfs.
+# de fato vai compilar: o da rootfs quando ela tem g++ (o caso do juiz), senão o do host.
 CACHE="$PKG/.checker-cache"
-ROOTFS_CC=""
-[[ -n "${CAGE_ROOT:-}" && -x "$CAGE_ROOT/usr/bin/g++" ]] \
-  && ROOTFS_CC="$CAGE_ROOT $(stat -c %Y "$CAGE_ROOT/usr/bin/g++" 2>/dev/null)"
-HASH="$(cat "$SRC" "$TESTLIB" <(g++ --version 2>/dev/null || true) <(printf '%s\n' "$ROOTFS_CC") \
+ROOTFS_CC=""; HOST_CC=""
+if [[ -n "${CAGE_ROOT:-}" && -x "$CAGE_ROOT/usr/bin/g++" ]]; then
+  ROOTFS_CC="$CAGE_ROOT $(stat -c %Y "$CAGE_ROOT/usr/bin/g++" 2>/dev/null)"
+elif command -v g++ >/dev/null 2>&1; then
+  HOST_CC="$(g++ --version 2>/dev/null)"
+else
+  echo "checker-bridge: nenhum g++ disponível (host sem g++ e sem CAGE_ROOT com toolchain)"; exit 7
+fi
+HASH="$(cat "$SRC" "$TESTLIB" <([[ -n "$HOST_CC" ]] && printf '%s\n' "$HOST_CC") <(printf '%s\n' "$ROOTFS_CC") \
         2>/dev/null | sha256sum | cut -c1-16)"
 BIN="$CACHE/checker.$HASH"
 
-if [[ ! -x "$BIN" ]]; then
+# _gpp <saída> — compila numa jaula que só tem o compilador, o fonte e a testlib; TUDO entra SOB /tmp (o --tmpfs): a
+# rootfs é montada READ-ONLY em / e o bwrap não cria ponto de montagem nela ("Can't mkdir parents for /…/pkg"). Com a
+# rootfs o binário é ESTÁTICO; com o g++ do host, dinâmico (roda com as bibliotecas do host). O teto de tempo é da
+# compilação (macro/template sem fim); sem bwrap (máquina do autor) compila direto.
+_gpp(){
+  local -a raiz st=()
+  if [[ -n "$ROOTFS_CC" ]]; then raiz=(--ro-bind "$CAGE_ROOT" /); st=(-static)
+  elif command -v bwrap >/dev/null 2>&1; then
+    raiz=(--ro-bind /usr /usr --ro-bind /etc /etc)
+    local d; for d in /lib /lib64 /bin /sbin; do [[ -e "$d" ]] && raiz+=(--ro-bind "$d" "$d"); done
+  else g++ "${CFLAGS[@]}" -o "$1/checker" "$SRC" -I "$(dirname "$TESTLIB")"; return; fi
+  timeout -k 2 120 bwrap --die-with-parent --unshare-all "${raiz[@]}" --dev /dev --proc /proc --tmpfs /tmp \
+    --clearenv --setenv PATH /usr/bin:/bin --setenv TMPDIR /tmp ${LANG:+--setenv LANG "$LANG"} \
+    --ro-bind "$SRC" /tmp/checker.cpp --ro-bind "$TESTLIB" /tmp/testlib.h --bind "$1" /tmp/out --chdir /tmp \
+    /usr/bin/g++ "${CFLAGS[@]}" "${st[@]}" -o /tmp/out/checker /tmp/checker.cpp -I /tmp
+}
+
+if [[ ! -f "$BIN" || ! -x "$BIN" || -L "$BIN" ]]; then
+  # o cache fica no pacote: só vale diretório e trava de verdade, nunca um link
+  [[ -L "$CACHE" || -L "$CACHE/.lock" ]] && { echo "checker-bridge: .checker-cache do pacote não pode ser um link"; exit 7; }
   mkdir -p "$CACHE" 2>/dev/null
   # LOCK (fd LOCAL ao bloco — nada de `exec 9>…`, que mexeria no shell inteiro): o juiz roda
   # vários slots em paralelo e a 1ª submissão de cada um cai aqui junto; sem trava, um apagaria
   # (find -delete) o binário que o outro acabou de gravar.
   {
     flock 9 2>/dev/null || true
-    if [[ ! -x "$BIN" ]]; then                   # rechecar: outro slot pode ter compilado
-      find "$CACHE" -maxdepth 1 -name 'checker.*' -delete 2>/dev/null   # versões antigas
-      if command -v g++ >/dev/null 2>&1; then
-        g++ "${CFLAGS[@]}" -o "$CACHE/checker.new" "$SRC" -I "$(dirname "$TESTLIB")" 2> "$CACHE/compile.log" \
-          || { echo "checker-bridge: falha ao compilar o checker (g++ do host):"; cat "$CACHE/compile.log"; exit 7; }
-      elif [[ -n "$ROOTFS_CC" ]] && command -v bwrap >/dev/null 2>&1; then
-        # Sem g++ no host — o caso NORMAL num juiz (os compiladores moram na rootfs). Compila
-        # com o g++ da rootfs, ESTÁTICO: o binário roda no HOST, fora da jaula.
-        # TUDO entra SOB /tmp (o --tmpfs). A rootfs é montada READ-ONLY em /; bindar um caminho
-        # do host lá dentro faz o bwrap tentar CRIAR o ponto de montagem na raiz RO:
-        #   "bwrap: Can't mkdir parents for /…/pkg: Read-only file system"
-        # => checker não compila => UE em TODO teste. Mesmo padrão do cage-run.sh.
-        bwrap --die-with-parent --ro-bind "$CAGE_ROOT" / --dev /dev --proc /proc --tmpfs /tmp \
-              --setenv TMPDIR /tmp \
-              --ro-bind "$SRC" /tmp/checker.cpp --ro-bind "$TESTLIB" /tmp/testlib.h \
-              --bind "$CACHE" /tmp/out --chdir /tmp \
-              /usr/bin/g++ "${CFLAGS[@]}" -static -o /tmp/out/checker.new /tmp/checker.cpp -I /tmp \
-              2> "$CACHE/compile.log" \
-          || { echo "checker-bridge: falha ao compilar o checker (g++ da rootfs $CAGE_ROOT):"; cat "$CACHE/compile.log"; exit 7; }
-      else
-        echo "checker-bridge: nenhum g++ disponível (host sem g++ e sem CAGE_ROOT com toolchain)"; exit 7
+    if [[ ! -f "$BIN" || ! -x "$BIN" || -L "$BIN" ]]; then       # rechecar: outro slot pode ter compilado
+      find "$CACHE" -mindepth 1 -maxdepth 1 -name 'checker.*' -exec rm -rf {} + 2>/dev/null   # versões antigas
+      NOVO="$(mktemp -d "$CACHE/novo.XXXXXX")" || { echo "checker-bridge: sem escrita em $CACHE"; exit 7; }
+      if ! _gpp "$NOVO" > "$NOVO.log" 2>&1 || [[ ! -f "$NOVO/checker" ]]; then
+        echo "checker-bridge: falha ao compilar o checker (g++ ${ROOTFS_CC:+da rootfs $CAGE_ROOT}${HOST_CC:+do host}):"
+        head -c 65536 "$NOVO.log"; rm -rf "$NOVO" "$NOVO.log"; exit 7
       fi
-      mv -f "$CACHE/checker.new" "$BIN" && chmod +x "$BIN"
+      chmod 755 "$NOVO/checker" && mv -fT "$NOVO/checker" "$BIN"; rm -rf "$NOVO" "$NOVO.log"
     fi
   } 9>"$CACHE/.lock"
 fi
 [[ -x "$BIN" ]] || { echo "checker-bridge: binário do checker não foi produzido ($BIN)"; exit 7; }
+fi
+(( BUILD )) && { printf '%s\n' "$BIN"; exit 0; }
 
 # executa na interface PADRÃO do testlib; a mensagem do checker (stderr) vai p/ o log .compare
 "$BIN" "$IN" "$TEAM" "$ANS"; rc=$?

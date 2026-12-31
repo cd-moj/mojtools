@@ -1162,6 +1162,28 @@ aluno com o gabarito, tolerando cada vez mais diferença, e responde pelo códig
 Este é o mesmo contrato que um `scripts/compare.sh` de problema tem que cumprir, e ele recebe três
 argumentos: `$1` a saída do aluno, `$2` o gabarito, `$3` a entrada.
 
+### `compare-cage.sh`: a jaula do comparador
+
+```sh
+compare-cage.sh prepare <compare.sh> <pacote> <dir>              # uma vez por julgamento
+compare-cage.sh run <dir> <saída do time> <gabarito> <entrada>   # uma vez por teste
+```
+
+O `scripts/compare.sh`, o checker testlib e o `output_validator` do Kattis são código do autor do problema, e leem a saída
+do aluno. O `build-and-test.sh` os roda numa jaula própria:
+
+- **O que ele enxerga:** os programas da rootfs, as camadas extras do juiz (`~/rootfs-extras`, no mesmo caminho, se a pasta
+  existe), o próprio pacote (em `/tmp/pkg`) e os três arquivos, tudo somente leitura.
+  Não há rede, nem outro pacote, nem o ambiente do juiz. Rascunho: o diretório de trabalho e o `/tmp`, que somem no fim.
+- **Limites:** 60 s por teste (`MOJ_COMPARE_TL`, até 300), 2 GB (`MOJ_COMPARE_MEMMB`, até 8192), 512 processos e 16 MB de
+  log. Passar de um limite, ou sair com código diferente de 4, 5 e 6, é erro de juiz (UE). Depois de 3 estouros de tempo no
+  mesmo julgamento, os testes que faltam saem UE sem rodar.
+- **Mesmo resultado em qualquer juiz:** `awk` (gawk), `bc`, `jq`, `grep` e `python3` (PyPy) são os da rootfs, e o locale é
+  sempre `C.UTF-8`. Rootfs antiga, sem gawk, bc ou jq: valem os programas do host, e o `make deps` com `--rootfs` avisa.
+- **O que segue direto:** o comparador padrão e o do interativo, que são do MOJ. Quem decide é o conteúdo do arquivo.
+
+Custa cerca de 50 ms por teste (medido na máquina de desenvolvimento). Teste: `make test-compare-cage`.
+
 ### `lang-test/`
 
 Uma bateria de fumaça: um "olá, mundo" em cada uma das linguagens, julgado contra um pacote mínimo.
