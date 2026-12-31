@@ -400,7 +400,8 @@ BIN+=( "${_binline#BIN=}" )
   # de 1 CPU não fica criando threads que só se revezam.
   echo "export MOJ_TEST_CPUS=${K:-1}"
   echo "export OMP_NUM_THREADS=${K:-1}"
-} > $workdir/binfile.sh
+} > "$workdirbase/binfile.sh"
+cp -T --remove-destination "$workdirbase/binfile.sh" "$workdir/binfile.sh"   # nunca grava por cima do que a compilação deixou
 
 LOG ""
 LOG ""

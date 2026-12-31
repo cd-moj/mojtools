@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-binfile test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -69,6 +69,11 @@ test-score:
 ##                   (build-and-test real, cage-run FALSO)
 test-final-loop:
 	@bash test-final-loop.sh
+
+## test-binfile — o binfile.sh que entra na jaula é sempre um arquivo novo, qualquer que seja o que a compilação tenha deixado
+##                com esse nome (build-and-test real, cage-run FALSO)
+test-binfile:
+	@bash test-binfile.sh
 
 ## test-missing-output — saída esperada AUSENTE = VAZIA no compare (16/12/2026): o mesmo julgamento do arquivo vazio,
 ##                       nunca Judge Error; aviso no run-trace (build-and-test real, cage-run FALSO)
