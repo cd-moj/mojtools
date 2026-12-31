@@ -5,12 +5,13 @@
  *
  * O CONTEXTO (namespaces de usuário, montagem, processos e IPC, dentro da jaula):
  *   leitura e execução   a raiz da jaula e os arquivos dele em /tmp/dir, tudo só leitura (o /dev também)
- *   escrita              /tmp/jogador (onde começa; é também o TMPDIR) e /dev/shm, só dele
+ *   escrita              um /tmp e um /dev/shm só dele; começa em /tmp/jogador, que é também o TMPDIR
  *   processos            só os dele; quando o programa termina, os filhos que deixou terminam junto, ANTES de este sair
  *   a conversa           os descritores 0, 1 e 2, já abertos pelo driver
- * O resto do /tmp (teste, árbitro, logs, resultado) e os processos do driver não existem para ele.
+ *   namespaces           não abre outros
+ * O /tmp do driver (teste, árbitro, logs, resultado) e os processos do driver não existem para ele.
  *
- * RESERVA, se a máquina não deixa criar o namespace: Landlock, com as mesmas pastas. Vale menos: os processos continuam à
+ * RESERVA, se a máquina não deixa criar o namespace: Landlock, com as mesmas pastas (do /tmp, só /tmp/jogador). Vale menos: os processos continuam à
  * vista e, abaixo da ABI 6, ao alcance de sinal; o Landlock também não trata de modo de arquivo. Quem segura aí é o run.sh,
  * que descarta o resultado quando algo dele não terminou direito. O modo em uso fica em /tmp/jogador.modo, e o run.sh avisa
  * quando não é "namespaces" (o check-deps.sh confere a máquina).
@@ -61,7 +62,7 @@ static void roda(char **argv) {
 /* a árvore de arquivos do jogador; 0 se alguma parte não deu (e aí nada disto vale: usa-se a reserva) */
 static int monta(uid_t uid, gid_t gid) {
   char s[64];
-  struct { uint64_t set, clr, propagation, userns; } ro = { 1 /* MOUNT_ATTR_RDONLY */, 0, 0, 0 };
+  struct { uint64_t set, clr, propagation, userns; } ro = { 1 /* MOUNT_ATTR_RDONLY */, 0, 0, 0 }, rw = { 0, 1, 0, 0 };
   const unsigned long f = MS_NOSUID | MS_NODEV;
   if (!grava("/proc/self/setgroups", "deny")) return 0;
   snprintf(s, sizeof s, "%u %u 1", uid, uid); if (!grava("/proc/self/uid_map", s)) return 0;
@@ -69,15 +70,18 @@ static int monta(uid_t uid, gid_t gid) {
   if (mount(NULL, "/", NULL, MS_REC | MS_PRIVATE, NULL)) return 0;
   /* um /tmp novo, com o /tmp/dir de antes dentro */
   int dir = open("/tmp/dir", O_PATH | O_DIRECTORY | O_CLOEXEC);
-  if (dir < 0 || mount("tmpfs", "/tmp", "tmpfs", f, "mode=0755")) return 0;
+  if (dir < 0 || mount("tmpfs", "/tmp", "tmpfs", f, "mode=1777")) return 0;
   if (mkdir("/tmp/dir", 0755) || mkdir(CASA, 0755)) return 0;
   snprintf(s, sizeof s, "/proc/self/fd/%d", dir);
   if (mount(s, "/tmp/dir", NULL, MS_BIND | MS_REC, NULL)) return 0;
   close(dir);
   if (syscall(442 /* mount_setattr */, AT_FDCWD, "/", 0x8000 /* AT_RECURSIVE */, &ro, sizeof ro)) return 0;
+  if (syscall(442, AT_FDCWD, "/tmp", 0, &rw, sizeof rw)) return 0;        /* só ele: o /tmp/dir, montado dentro, segue leitura */
   if (mount("tmpfs", CASA, "tmpfs", f, "mode=0755")) return 0;
   if (mount("tmpfs", "/dev/shm", "tmpfs", f | MS_NOEXEC, "mode=1777")) return 0;
-  return !mount("proc", "/proc", "proc", f | MS_NOEXEC, NULL);
+  if (mount("proc", "/proc", "proc", f | MS_NOEXEC, NULL)) return 0;
+  grava("/proc/sys/user/max_user_namespaces", "0");      /* limite deste namespace; se não der, o contexto já montado vale mais que a reserva */
+  return 1;
 }
 
 /* o processo 1 do namespace: monta, larga os privilégios, roda o programa e devolve o fim dele por `fd` */

@@ -40,8 +40,8 @@ scripts/summary.sh (opcional, --score) veredicto final somando scores — rankin
 ```
 
 **Cada um no seu contexto.** O jogador fala com o árbitro só pela conversa. Ele lê os arquivos dele em `/tmp/dir` e o
-sistema, grava só na pasta em que começa (`/tmp/jogador`, que é também o `TMPDIR`) e em `/dev/shm`, e vê só os próprios
-processos, que terminam junto com ele. O teste, o árbitro, o log e o resultado são do driver. Isso vale para todo pacote com o driver do mojtools, inclusive os já publicados: o juiz usa sempre a
+sistema, grava só no `/tmp` e no `/dev/shm`, que são dele (começa em `/tmp/jogador`, que é também o `TMPDIR`), e vê só os
+próprios processos, que terminam junto com ele. O teste, o árbitro, o log e o resultado são do driver. Isso vale para todo pacote com o driver do mojtools, inclusive os já publicados: o juiz usa sempre a
 versão atual dele. Se você **editou** o `scripts/c/run.sh`, o pacote roda com o seu e fica fora dessa regra; o
 `run-trace.log` do julgamento avisa. Prefira levar o que é do problema para o árbitro ou para o `compare.sh`.
 

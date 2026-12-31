@@ -1,7 +1,7 @@
 # sha256 de cada versão do interactive/run.sh, a atual em cima. Os pacotes levam o driver em cópia (scripts/c/run.sh): a cópia
 # que está nesta lista é trocada pelo run.sh do mojtools no julgamento; a que não está foi editada pelo autor e roda como veio
 # (prep.sh). Mudou o run.sh? Ponha o hash novo em cima e NÃO tire nenhum (o make check cobra o atual).
-affa1e615297101c0a17f206ef8f67d7af358442bb365d3e048e0d89ef5d49f0  atual
+b154c04185a5e591c9c4b02957e6bb68b1d54a731f3cc7aa1595ec66d6d4a062  atual
 01f3ca801c9b78549a8af48d37e1d9725bdd7ce8649fcb8666e4b86d42d67fa5  b0ce127
 2d419e6d476e668065d53a01c75ed32d3d2ca4778cfa3bbf87bce5c1647fbb72  2be585e
 790abfbfb834ec4b84f66ee63a1d3c362749ed99f4c100ba8507ffc6d5827fdf  2f33619

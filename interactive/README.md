@@ -43,10 +43,11 @@ IPC) e chama o programa. A regra vale para ele e para os filhos:
 | | o jogador |
 |---|---|
 | a raiz da jaula, `/dev` incluído, e os arquivos dele em `/tmp/dir` | só leitura e execução |
-| `/tmp/jogador` (pasta inicial e `TMPDIR`) e `/dev/shm` | dele: lê e grava |
+| `/tmp` e `/dev/shm` | dele, vazios no começo: lê e grava. A pasta inicial, que é também o `TMPDIR`, é `/tmp/jogador` |
 | stdin, stdout e stderr | já abertos pelo driver |
+| namespaces | não abre outros |
 | processos | só os dele. Os filhos que ele deixa terminam antes de o driver ler o resultado |
-| o resto do `/tmp` (teste, árbitro, logs, resultado) e os processos do driver | não existem para ele |
+| o `/tmp` do driver (teste, árbitro, logs, resultado) e os processos do driver | não existem para ele |
 
 - **O que é do driver não passa pelo diretório da compilação.** O `build-and-test.sh` passa `IA_DIR`; o `prep.sh` materializa lá
   o árbitro e o `jogador` e devolve em `IA_RUN` o driver a rodar. O `binfile.sh` vai para a mesma pasta, que o `cage-run.sh`
@@ -56,9 +57,11 @@ IPC) e chama o programa. A regra vale para ele e para os filhos:
 - **Só vale resultado de árbitro que terminou, lido até o fim.** Sem o registro inteiro do `time` dele, num TERM, ou se a
   leitura do log não terminou com exit 0, o driver aceita no máximo uma linha `WRONG`. O `compare.sh` dá UE se não consegue
   ler o resultado.
-- **Reserva:** se a máquina não deixa abrir o namespace, vale o Landlock com as mesmas pastas; sem ele, nada. O driver põe um
-  `AVISO` no `run-trace.log`, e o `check-deps.sh` confere a máquina. Na reserva o jogador ainda vê os outros processos e,
+- **Reserva:** se a máquina não deixa abrir o namespace, vale o Landlock com as mesmas pastas (do `/tmp`, só
+  `/tmp/jogador`). O driver põe um `AVISO` no `run-trace.log`, e o `check-deps.sh` confere a máquina. Na reserva o jogador ainda vê os outros processos e,
   abaixo da ABI 6 (kernel < 6.12), pode mandar sinal a eles; quem segura é a regra de cima, que troca o resultado por UE.
+- **Sem namespace e sem Landlock** (kernel < 5.13, ou os dois desligados) o jogador roda sem contexto próprio, e o veredicto de
+  interativo nessa máquina não é garantido. O `AVISO` diz `nenhum`: acerte a máquina antes de pôr o juiz para julgar interativo.
 - **Custo:** uns 4 ms por teste (dev).
 
 Regressão: `test-contexto.sh` (`make test-interactive-contexto`), que roda também na reserva com o Landlock 4 (kernel 6.8) e sem

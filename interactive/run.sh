@@ -8,7 +8,7 @@
 #   - árbitro = /tmp/moj/arbitro (materializado pelo prep.sh; /tmp/dir/arbitro quando a pasta /tmp/moj não foi montada),
 #     recebe o teste em argv[1];
 #   - o jogador roda pelo /tmp/moj/jogador (interactive/jogador.c), que lhe dá o contexto dele: os arquivos dele em
-#     /tmp/dir, a pasta /tmp/jogador, que é onde ele começa e onde pode gravar, e só os processos dele;
+#     /tmp/dir, um /tmp e um /dev/shm em que pode gravar (começa em /tmp/jogador), e só os processos dele;
 #   - árbitro stdout -> stdin do jogador; jogador stdout -> stdin do árbitro (stdbuf -oL);
 #   - a ÚLTIMA linha do stderr do árbitro é o RESULTADO: score/info no sucesso,
 #     "WRONG <motivo>" no erro. (Compat: árbitro que grava /tmp/out direto é respeitado.)
@@ -80,6 +80,7 @@ source "$IA/binfile.sh"
 # a solução TEM de dar flush a cada resposta — está no enunciado/tutorial.
 CMD=(/tmp/dir/"$BIN")
 _JVM=(-Duser.language=en -Duser.country=US -Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8
+      -Djava.io.tmpdir=/tmp/jogador   # a JVM não lê o TMPDIR
       -Xms10m -Xmx${MOJ_MEMLIMITMB:-500}m -Xss${MOJ_STACKKB:-131072}k)
 case "$BIN" in
   *.py|*.py2|*.py3) CMD=(python3 /tmp/dir/"$BIN") ;;

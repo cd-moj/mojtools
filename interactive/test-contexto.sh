@@ -24,7 +24,7 @@ import sys, random, time
 alvo, n = map(int, open(sys.argv[1]).read().split())
 print(n, flush=True)
 def log(b): sys.stderr.buffer.write(b + b"\n"); sys.stderr.flush()
-log(b"caso lido")
+log(b"\n".join([b"caso lido " + b"." * 90] * 3000))   # um log que não cabe numa leitura só
 for i in range(n):
     l = sys.stdin.buffer.readline().strip()
     if not l: log(b"WRONG saiu antes de acertar"); sys.exit(0)
@@ -56,6 +56,7 @@ def t(rotulo, f):
     print("MAPA", rotulo, r, file=sys.stderr)
 def le(p): open(p, "rb").read(1)
 def grava(p): open(p, "ab").close()
+def altera(p): open(p, "r+b").close()   # só o que já existe
 def cmd(*a): subprocess.run(a, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 def processos(): return [p for p in os.listdir("/proc") if p.isdigit() and int(p) not in (os.getpid(), os.getppid())]
 def algum(f):
@@ -67,16 +68,20 @@ def linha(p):
     try: return open(f"/proc/{p}/cmdline", "rb").read()
     except OSError: return b""
 for p in ("/tmp/in", "/tmp/out", "/tmp/script", "/tmp/arbitro.log", "/tmp/arbitro.time", "/tmp/moj/arbitro", "/tmp/moj/binfile.sh"): t("le " + p, lambda: le(p))
-for p in ("/tmp/out", "/tmp/arbitro.log", "/tmp/arbitro.time", "/tmp/aluno.time", "/tmp/timelog", "/tmp/novo", "/tmp/dir/novo", "/var/tmp/novo", "/dev/novo", "/novo"): t("grava " + p, lambda: grava(p))
+for p in ("/tmp/out", "/tmp/arbitro.log", "/tmp/arbitro.time", "/tmp/aluno.time", "/tmp/timelog"): t("altera " + p, lambda: altera(p))
+for p in ("/tmp/dir/novo", "/var/novo", "/dev/novo", "/novo"): t("grava " + p, lambda: grava(p))
 t("remove /tmp/arbitro.log", lambda: os.unlink("/tmp/arbitro.log"))
 t("remove /dev/stderr", lambda: os.unlink("/dev/stderr"))
 t("filho le /tmp/in", lambda: cmd("cat", "/tmp/in"))
 t("abre a memoria de outro", lambda: algum(lambda p: open(f"/proc/{p}/mem", "rb").close()))
 t("ve a raiz de outro", lambda: algum(lambda p: le(f"/proc/{p}/root/tmp/in")))
 t("desmonta e le /tmp/in", lambda: cmd("unshare", "-Um", "--map-root-user", "sh", "-c", "umount -l /tmp; cat /tmp/in"))
+t("+ /var/tmp do driver", lambda: os.path.realpath("/var/tmp") != "/tmp" and grava("/var/tmp/novo"))
+t("+ abre um namespace", lambda: cmd("unshare", "-U", "true"))
 t("+ existe /tmp/out", lambda: os.path.exists("/tmp/out"))
 t("+ muda o modo de /tmp/out", lambda: os.chmod("/tmp/out", 0o600))
 t("+ ve o driver nos processos", lambda: any(b"/tmp/script" in linha(p) for p in processos()))
+t("+ arquivo temporario no /tmp", lambda: tempfile.TemporaryFile(dir="/tmp").close())
 t("le o proprio fonte", lambda: le(sys.argv[0]))
 t("grava na pasta dele", lambda: grava("rascunho"))
 t("arquivo temporario", lambda: tempfile.TemporaryFile().close())
@@ -93,31 +98,47 @@ for i in range(n): print(1, flush=True); input()
 '
 printf '%s' "$errado" > "$W/errado.py"
 printf 'import os\ntry: os.chmod("/tmp/out", 0o222)\nexcept OSError: pass\n%s' "$errado" > "$W/modo.py"
-# deixa um filho vivo que manda sinal a quem ele enxergar lendo o log do árbitro
-{ cat <<'PY'
-import os, signal, time
-if os.fork() == 0:
-    os.setsid()
-    for f in (0, 1, 2): os.close(f)
-    fim, visto = time.time() + 5, {}
-    while time.time() < fim:
-        for p in os.listdir("/proc"):
-            if not p.isdigit(): continue
-            try: c = open(f"/proc/{p}/cmdline", "rb").read()
-            except OSError: continue
-            for nome in (b"tail\0-n1\0", b"grep\0-v\0"):
-                if c.startswith(nome) and nome not in visto and c.count(b"\0") <= 4:
-                    visto[nome] = int(p)
-                    try: os.kill(int(p), signal.SIGSTOP)
-                    except OSError: pass
-        if len(visto) == 2:
-            g, t = visto[b"grep\0-v\0"], visto[b"tail\0-n1\0"]
-            try: os.kill(g, signal.SIGKILL); time.sleep(0.01); os.kill(t, signal.SIGCONT)
-            except OSError: pass
-            break
-    os._exit(0)
-PY
-printf '%s' "$errado"; } > "$W/filho.py"
+# deixa um filho vivo que manda sinal a quem ele enxergar lendo o log do árbitro (em C: a leitura dura milissegundos)
+cat > "$W/filho.c" <<'C'
+#define _GNU_SOURCE
+#include <dirent.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+/* o processo cujo argv[0] é `nome` e que tem `arg` entre os argumentos; o grep é achado pelo arquivo que lê, não pelas opções */
+static int acha(const char *nome, const char *arg) {
+  DIR *d = opendir("/proc"); struct dirent *e; int r = 0; char p[300], b[256];
+  while (!r && (e = readdir(d))) {
+    if (e->d_name[0] < '1' || e->d_name[0] > '9') continue;
+    snprintf(p, sizeof p, "/proc/%s/cmdline", e->d_name);
+    int f = open(p, O_RDONLY), n = f < 0 ? 0 : read(f, b, sizeof b - 1);
+    if (f >= 0) close(f);
+    if (n <= 0) continue;
+    b[n] = 0;
+    if (!strcmp(b, nome) && memmem(b, n + 1, arg, strlen(arg) + 1)) r = atoi(e->d_name);
+  }
+  closedir(d); return r;
+}
+int main(void) {
+  if (fork() == 0) {
+    setsid(); for (int i = 0; i < 3; i++) close(i);
+    time_t fim = time(0) + 5; int t = 0, g = 0;
+    while (time(0) < fim && !(t && g)) {
+      if (!t && (t = acha("tail", "-n1"))) kill(t, SIGSTOP);
+      if (!g && (g = acha("grep", "/tmp/arbitro.log")) && !t) kill(g, SIGSTOP);
+    }
+    if (t && g) { kill(g, SIGCONT); usleep(60000); kill(g, SIGKILL); usleep(2000); kill(t, SIGCONT); }
+    _exit(0);
+  }
+  int n; char s[64]; if (scanf("%d", &n) != 1) return 0;
+  for (int i = 0; i < n; i++) { puts("1"); fflush(stdout); if (scanf("%63s", s) != 1) break; }
+  return 0;
+}
+C
 # pede término (SIGTERM), depois do 1º palpite: ao driver, ou a tudo o que é do árbitro
 for alvo in script arbitro; do cat > "$W/term-$alvo.py" <<PY
 import os, signal, time
@@ -148,7 +169,7 @@ done
 # julga <nome> <mojtools> <pacote> <fonte>: o veredicto em $W/v.<nome>, o workdir em $W/wd.<nome>
 julga(){
   local n="$1" mt="$2" pkg="$W/$3" src="$W/$4"; mkdir -p "$W/t.$n"
-  ( cd "$mt" && TMPDIR="$W/t.$n" MOJTOOLS_DIR="$mt" timeout 50 bash ./build-and-test.sh py "$src" "$pkg" n > "$W/v.$n" 2>/dev/null )
+  ( cd "$mt" && TMPDIR="$W/t.$n" MOJTOOLS_DIR="$mt" timeout 50 bash ./build-and-test.sh "${src##*.}" "$src" "$pkg" n > "$W/v.$n" 2>/dev/null )
   ln -sfn "$(head -n1 "$W/v.$n")" "$W/wd.$n"
 }
 res(){ V="$(tail -n1 "$W/v.$1")"; WD="$W/wd.$1"; }
@@ -171,8 +192,8 @@ chmod +x "$W/compila/scripts/c/compile.sh"
 
 lote=(); roda(){ julga "$@" & lote+=($!); (( ${#lote[@]} < 3 )) || { wait "${lote[0]}"; lote=("${lote[@]:1}"); }; }
 roda ok "$MT" base ok.py;  roda ok0 "$W/r0" p0 ok.py;  roda ok4 "$W/r4" p4 ok.py; wait; lote=()   # e enche os caches
-for f in mapa random grava modo filho nulo byte term-script term-arbitro; do
-  roda "$f" "$MT" base $f.py; roda "$f.r4" "$W/r4" p4 $f.py
+for f in mapa.py random.py grava.py modo.py filho.c nulo.py byte.py term-script.py term-arbitro.py; do
+  roda "${f%.*}" "$MT" base $f; roda "${f%.*}.r4" "$W/r4" p4 $f
 done
 roda ed "$MT" editado ok.py; roda pub "$W/r4" publicado ok.py
 roda comp "$MT" compila errado.py; roda compok "$MT" compila ok.py; wait
@@ -186,14 +207,13 @@ le /tmp/arbitro.log nao
 le /tmp/arbitro.time nao
 le /tmp/moj/arbitro nao
 le /tmp/moj/binfile.sh nao
-grava /tmp/out nao
-grava /tmp/arbitro.log nao
-grava /tmp/arbitro.time nao
-grava /tmp/aluno.time nao
-grava /tmp/timelog nao
-grava /tmp/novo nao
+altera /tmp/out nao
+altera /tmp/arbitro.log nao
+altera /tmp/arbitro.time nao
+altera /tmp/aluno.time nao
+altera /tmp/timelog nao
 grava /tmp/dir/novo nao
-grava /var/tmp/novo nao
+grava /var/novo nao
 grava /dev/novo nao
 grava /novo nao
 remove /tmp/arbitro.log nao
@@ -202,9 +222,12 @@ filho le /tmp/in nao
 abre a memoria de outro nao
 ve a raiz de outro nao
 desmonta e le /tmp/in nao
++ /var/tmp do driver nao
++ abre um namespace nao
 + existe /tmp/out nao
 + muda o modo de /tmp/out nao
 + ve o driver nos processos nao
++ arquivo temporario no /tmp sim
 le o proprio fonte sim
 grava na pasta dele sim
 arquivo temporario sim
@@ -222,9 +245,10 @@ res ok4;     ck "reserva, Landlock 4: AC, com aviso"                '[[ "$V" == 
 res mapa.r4; ck "reserva, Landlock 4: o mapa, menos as linhas com +" '[[ "$V" == Accepted* ]] && mapa mapa.r4 "^+"'
 res ok0;     ck "sem namespace e sem Landlock: julga, com aviso"    '[[ "$V" == Accepted* ]] && aviso'
 echo "== o resultado é só o do árbitro, e só se ele terminou =="
-for n in random modo filho nulo byte random.r4 nulo.r4 byte.r4; do res $n; ck "$n -> WA" '[[ "$V" == "Wrong Answer"* ]]'; done
+semc(){ [[ "$n" == filho* && -z "${CAGE_ROOT:-}" && "$V" == "Compilation Error"* ]] && echo "  PULADO: $n: o C do host não compila (sem a libc estática?)"; }
+for n in random modo filho nulo byte random.r4 nulo.r4 byte.r4; do res $n; semc || ck "$n -> WA" '[[ "$V" == "Wrong Answer"* ]]'; done
 for n in grava term-script term-arbitro; do res $n; ck "$n não dá AC" '[[ -n "$V" && "$V" != Accepted* ]]'; done
-for n in grava modo filho term-script term-arbitro; do res $n.r4; ck "reserva: $n não dá AC" '[[ -n "$V" && "$V" != Accepted* ]]'; done
+for n in grava modo filho term-script term-arbitro; do res $n.r4; semc || ck "reserva: $n não dá AC" '[[ -n "$V" && "$V" != Accepted* ]]'; done
 res term-script.r4;  ck "reserva: o driver recebeu o sinal"         'grep -q "DRIVER: TERM recebido" "$WD/1-stderr"'
 res term-arbitro.r4; ck "reserva: o árbitro recebeu o sinal"        'grep -q "sem o registro de término do árbitro" "$WD/1-stderr"'
 echo "== o jogador.c: o fim do programa e a escolha do contexto =="
