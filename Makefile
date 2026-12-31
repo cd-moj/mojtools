@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-binfile test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-interactive-compare test-interactive-contexto test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-compare-cage test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-binfile test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-interactive-compare test-interactive-contexto test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -30,14 +30,14 @@ help:
 # GIT (é ele que um `clone` materializa; um `chmod` local não viaja). O `kt` nasceu 644 e Kotlin
 # (linguagem oficial do ICPC) não rodava em juiz nenhum provisionado do repositório.
 # Vale IGUAL p/ os drivers canônicos de testlib/ e interactive/: o juiz EXECUTA o compare.sh do
-# pacote direto (fora da jaula) e testa o prep.sh com -x antes do source; e o handler de
+# pacote direto (na jaula do comparador) e testa o prep.sh com -x antes do source; e o handler de
 # script-templates do cdmoj copia p/ o pacote o bit +x DO ALVO do symlink — stub sem +x = todo
 # problema criado pelo editor web nasce dando UE em todos os testes.
 check:
 	@find . -name '*.sh' -not -path './sysroot/rootfs/*' -print0 | xargs -0 -n1 bash -n \
 	  && echo "sintaxe ok"
 	@bad="$$(git ls-files -s 'lang/*/compile.sh' 'lang/*/run.sh' 'lang/*/compare.sh' 'lang/compare.sh' \
-	         'testlib/checker-bridge.sh' 'testlib/compare-stub.sh' \
+	         'compare-cage.sh' 'testlib/checker-bridge.sh' 'testlib/compare-stub.sh' \
 	         'interactive/prep.sh' 'interactive/run.sh' 'interactive/compare.sh' \
 	         'interactive/summary-score.sh' 'interactive/prep-stub.sh' 'interactive/testlib-adapter.sh' 'interactive/arbitro-lint.sh' \
 	         'interactive/compare-stub.sh' 'interactive/summary-stub.sh' 2>/dev/null \
@@ -160,6 +160,12 @@ test-dir-tests:
 ##                    CAGE_ROOT=<rootfs> bash test-cage-extras-real.sh
 test-cage-extras:
 	@bash test-cage-extras.sh
+
+## test-compare-cage — o comparador do pacote na jaula dele (compare-cage.sh): o que alcança, os tetos, o mesmo resultado
+##                  em qualquer juiz, checker testlib, validador do Kattis e o julgamento inteiro (precisa de bwrap;
+##                  rode com CAGE_ROOT=<rootfs> e sem)
+test-compare-cage:
+	@bash test-compare-cage.sh
 
 ## test-cage-core — a jaula roda sem core dump (19/12/2026): RLIMIT_CORE = 1 byte, mole e duro; sem prlimit (ou com o
 ##                  limite duro já 0) avisa e segue; o exit do crash não muda. cage-run REAL, bwrap FALSO. Num juiz, o

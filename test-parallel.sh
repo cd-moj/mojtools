@@ -14,7 +14,7 @@ ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: $
 
 # ---- cópia do mojtools com o cage-run FALSO -----------------------------------------------------
 H="$W/mt"; mkdir -p "$H"
-cp "$MT"/build-and-test.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$H"/; cp -r "$MT"/lang "$H"/lang
+cp "$MT"/build-and-test.sh "$MT"/compare-cage.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$H"/; cp -r "$MT"/lang "$H"/lang
 cat > "$H/cage-run.sh" <<'EOF'
 #!/bin/bash
 # cage-run FALSO: registra -C por teste, simula compilação (BIN=) e execução (saída = entrada;

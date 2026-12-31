@@ -179,7 +179,7 @@ if [[ -f "$PKG/scripts/compare.sh" ]] && file -b "$PKG/scripts/compare.sh" 2>/de
 fi
 
 # --- scripts_exec (HARD): o bit +x da correção especial é LOAD-BEARING e nada mais o checava.
-#     O compare.sh é EXECUTADO pelo juiz (no host, FORA da jaula), o <lang>/prep.sh é testado
+#     O compare.sh é EXECUTADO direto pelo juiz (na jaula do comparador), o <lang>/prep.sh é testado
 #     com -x antes do source, e <lang>/{compile,run}.sh são montados na JAULA e executados
 #     DIRETO. Sem o bit: "Permission denied" (exit 126) => UE em TODO teste — e o tl-checksum
 #     ainda passa a divergir do servidor (o modo entra no hash). ---

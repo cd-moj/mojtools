@@ -13,12 +13,12 @@
 # Pedido da banca via Arthur Botelho (22/09/2026); caso real: um teste com n=1296 num problema de N<=1000
 # fez a "saída esperada" ser lixo de estouro de vetor (edson-1179).
 #
-# Confiança: o validador é código do AUTOR e roda no HOST do juiz, como o checker testlib e o compare.sh
-# (que já rodam lá). Freios: timeout por entrada (VALIDATOR_TL, 5 s), memória (4 GB de endereço) e um
+# Confiança: o validador é código do AUTOR e roda no HOST do juiz (o checker testlib e o compare.sh vão na jaula do
+# comparador, compare-cage.sh; o validador ainda não). Freios: timeout por entrada (VALIDATOR_TL, 5 s), memória (4 GB de endereço) e um
 # ORÇAMENTO total (VALIDATOR_BUDGET, 60 s, compilação incluída) — um validador em laço infinito não pode
 # comer o teto de wall-clock da calibração e deixar o problema sem TL.
-# A compilação segue a da testlib/checker-bridge.sh (g++ do host; sem ele, o g++ da rootfs em bwrap,
-# ESTÁTICO). É uma segunda cópia de propósito: a bridge roda em ~200 pacotes de produção e não tem teste
+# A compilação segue a da testlib/checker-bridge.sh (o g++ do host; sem ele, o da rootfs em bwrap,
+# ESTÁTICO; a ponte prefere o da rootfs). É uma segunda cópia de propósito: a bridge roda em ~200 pacotes de produção e não tem teste
 # da rota bwrap — unificar as duas pede esse teste antes. Mexeu numa, confira a outra.
 set -u
 PKG="${1:?uso: validator-run.sh <pkgdir>}"

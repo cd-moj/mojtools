@@ -22,7 +22,7 @@ ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: $
 num_eq(){ [[ "$(echo "($1) - ($2) < 0.0001 && ($2) - ($1) < 0.0001" | bc -l)" == 1 ]]; }
 
 H="$W/mt"; mkdir -p "$H"
-cp "$MT"/{calibreitor.sh,build-and-test.sh,tl-methods.sh,lang-canon.sh,gen-report.sh,score-summary.sh,tl-checksum.sh} "$H"/
+cp "$MT"/{calibreitor.sh,build-and-test.sh,compare-cage.sh,tl-methods.sh,lang-canon.sh,gen-report.sh,score-summary.sh,tl-checksum.sh} "$H"/
 cp -r "$MT/lang" "$H/lang"
 cat > "$H/cage-run.sh" <<'EOF'
 #!/bin/bash
