@@ -9,6 +9,8 @@
 #   --langs "..."  : restringe as linguagens com driver (default: TODAS as de mojtools/lang
 #                    — linguagem SEM o driver julgaria NÃO-interativamente, errado)
 #   --keep-compare : preserva um scripts/compare.sh custom já existente
+# Árbitro C++ com `#include "testlib.h"` (o interactor do Polygon) entra sem mudança: o prep compila contra a testlib do
+# mojtools e o testlib-adapter.sh traduz o quitf.
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 
@@ -45,6 +47,23 @@ mkdir -p "$PKG/scripts/c"
 # árbitro no nível de scripts/ (o prep.sh procura arbitro.{cpp,cc,cxx,c++,py,sh} lá)
 [[ "$(readlink -f "$SRC")" != "$(readlink -f "$PKG/scripts/arbitro.$ext" 2>/dev/null)" ]] \
   && cp "$SRC" "$PKG/scripts/arbitro.$ext"
+
+# TESTLIB: o pacote não carrega o testlib.h (a mesma regra do install-checker.sh), e o que o Polygon faz e o MOJ não faz
+# (checker depois do interactor, answer-file) é dito aqui, na máquina do autor
+if [[ -f "$PKG/scripts/testlib.h" ]]; then
+  if cmp -s "$PKG/scripts/testlib.h" "$HERE/../testlib/testlib.h"; then
+    rm -f "$PKG/scripts/testlib.h"
+    echo "removido: scripts/testlib.h (idêntico ao do mojtools — o pacote não precisa carregá-lo)"
+  else
+    echo "aviso: scripts/testlib.h local DIFERE do vendorado e TEM PRECEDÊNCIA — mantenha só se for intencional"
+  fi
+fi
+if [[ "$ext" == c* ]] && grep -q 'registerInteraction' "$PKG/scripts/arbitro.$ext"; then
+  grep -qE '(^|[^A-Za-z0-9_.])tout[[:space:]]*(<<|\.)' "$PKG/scripts/arbitro.$ext" && \
+    echo "aviso: o árbitro escreve em 'tout' — no MOJ não há checker depois do árbitro e isso é descartado: quem decide é o quitf dele. Se no Polygon o CHECKER é que reprovava, traga a conferência para o árbitro" >&2
+  grep -qE '(^|[^A-Za-z0-9_.])ans\.(read|eof|seek|skip|next|cur)' "$PKG/scripts/arbitro.$ext" && \
+    echo "aviso: o árbitro lê 'ans' — a resposta do júri NÃO entra na jaula (vira UE em todo teste). Ponha o dado em tests/input e leia de 'inf'" >&2
+fi
 
 # driver comum em scripts/c/, symlink de diretório p/ as outras linguagens.
 #   prep.sh -> STUB (roda NO HOST: o build-and-test dá source nele; o de verdade mora no mojtools)
@@ -103,7 +122,8 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 PROBLEMTEMPLATEDIR="$PKG" EXTRABINDINGS="" MOJTOOLS_DIR="$MOJT" \
   bash -c "source '$PKG/scripts/c/prep.sh' '$T'" || true
 if [[ -x "$T/arbitro" ]]; then
-  echo "smoke OK: prep materializou o árbitro ($(file -b "$T/arbitro" | cut -d, -f1))"
+  if [[ -e "$T/arbitro.bin" ]]; then echo "smoke OK: prep compilou o árbitro com a testlib do mojtools"
+  else echo "smoke OK: prep materializou o árbitro ($(file -b "$T/arbitro" | cut -d, -f1))"; fi
 else
   echo "ERRO no smoke: prep NÃO materializou \$workdir/arbitro — veja mensagens acima" >&2
   exit 1

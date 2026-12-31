@@ -4,6 +4,9 @@ Suporte de PRIMEIRA CLASSE a corretores especiais escritos com a
 [testlib](https://github.com/MikeMirzayanov/testlib) (padrão Codeforces/Polygon).
 **Guia de autoria (comece por aqui): [`docs/checker-testlib.md`](../docs/checker-testlib.md).**
 
+O **árbitro** de problema interativo também usa esta `testlib.h` (`registerInteraction`), por outro caminho:
+[`interactive/README.md`](../interactive/README.md#árbitro-com-a-testlib-31122026).
+
 ## O que tem aqui
 
 | arquivo | papel |

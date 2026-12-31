@@ -234,7 +234,14 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   outro sinal/exit≠0 sem `WRONG` ⇒ UE, e linha de log de árbitro morto NUNCA vira resultado
   (compare trata não-`WRONG` como AC — py com `BrokenPipeError` dava AC FALSO). Árbitros levam
   a proteção por linguagem (trap PIPE / excepthook+`os._exit(0)` / `SIG_IGN`); regressão:
-  `interactive/test-driver.sh` (13 casos, /tmp fixo — dev/container).
+  `interactive/test-driver.sh` (13 casos, /tmp fixo — dev/container). **Árbitro com a testlib (31/12/2026, Daniel
+  Saad)**: `arbitro.cpp` com `#include "testlib.h"` (o interactor do Polygon, sem mudança) ⇒ o `prep.sh` compila contra a
+  vendorada em `$workdir/arbitro.bin` e põe o `testlib-adapter.sh` em `$workdir/arbitro`, que traduz argumentos e exit
+  codes. Nada no pacote nem no `run.sh` (que é cópia nos pacotes) mudou; sem o include, a chave do `.arbitro-cache` é a
+  de antes. ⚠ A 0.9.40 vendorada trava todo interactor que fala primeiro (`skipBom` no stdin, upstream #160/#161): o
+  `prep.sh` conserta só a cópia do árbitro. Sem `tout`→checker e sem `ans` (o instalador avisa). Teste:
+  `interactive/test-testlib.sh` (`make test-interactive-testlib`), sempre com entrada por FIFO: com a entrada já pronta no
+  pipe o travamento não aparece.
   Guia: `docs/problema-interativo.md`; técnico: `interactive/README.md`.
 - `fn/` — **submissão de função normalizada**: `install-fn.sh <pkg> [--langs …]` instala os
   drivers-template de `script-templates/submissao-de-funcao/files/` (fonte única com o editor

@@ -108,6 +108,9 @@ Solução conversa com um **árbitro** por stdin/stdout dentro da jaula. O pacot
 bash mojtools/interactive/install-interactive.sh <pacote> arbitro.cpp [--score]
 ```
 
+Árbitro C++ com `#include "testlib.h"` (o interactor do Polygon) compila e roda como está; o que segue é o protocolo de
+quem não usa a testlib.
+
 Protocolo: árbitro recebe o teste em `argv[1]`; a ÚLTIMA linha do stderr dele é o
 RESULTADO (`WRONG <motivo>` ⇒ WA; score/info ⇒ AC, somável com `--score` p/ ranking);
 sem resultado ⇒ RTE (jogador morreu) ou UE; árbitro morto por SIGPIPE = o JOGADOR fechou o pipe ⇒ RTE/WA (nunca UE — e linha de log de árbitro morto nunca vira resultado). Guia completo com exemplos:

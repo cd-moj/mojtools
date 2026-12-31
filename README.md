@@ -400,6 +400,10 @@ O árbitro recebe o teste como argumento e conversa com a solução por FIFOs. A
 stderr do árbitro é o resultado (`WRONG <motivo>` reprova). Com `--score`, o problema vira um ranking
 (a nota é o desempenho, não o acerto).
 
+Em C++ o árbitro pode usar a **testlib**: basta o `#include "testlib.h"`, e o `interactor.cpp` do Polygon entra como está
+(`registerInteraction`, `quitf`). Não há checker depois do árbitro (`tout` é descartado) nem `ans`: ver
+[Árbitro com a testlib](docs/problema-interativo.md#árbitro-com-a-testlib-o-interactor-do-polygon).
+
 Por padrão o instalador escreve driver para **todas** as linguagens que o mojtools conhece;
 `--langs "c cpp py"` restringe a lista, e `--keep-compare` preserva um `scripts/compare.sh` que
 você já tinha escrito à mão (sem ele, o instalador reescreve o comparador).

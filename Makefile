@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -39,7 +39,7 @@ check:
 	@bad="$$(git ls-files -s 'lang/*/compile.sh' 'lang/*/run.sh' 'lang/*/compare.sh' 'lang/compare.sh' \
 	         'testlib/checker-bridge.sh' 'testlib/compare-stub.sh' \
 	         'interactive/prep.sh' 'interactive/run.sh' 'interactive/compare.sh' \
-	         'interactive/summary-score.sh' 'interactive/prep-stub.sh' \
+	         'interactive/summary-score.sh' 'interactive/prep-stub.sh' 'interactive/testlib-adapter.sh' \
 	         'interactive/compare-stub.sh' 'interactive/summary-stub.sh' 2>/dev/null \
 	         | awk '$$1 != "100755" { print "    " $$4 }')"; \
 	if [ -n "$$bad" ]; then \
@@ -94,6 +94,12 @@ test-mle:
 ##           validate-problem a confere, install-fn a grava, driver-langs.sh (a heurística)
 test-fn:
 	@bash fn/test-function-langs.sh
+
+## test-interactive-testlib — o árbitro com `#include "testlib.h"` (o interactor do Polygon, 31/12/2026): prep, run e compare
+##   REAIS, cada quitf no veredicto certo (/tmp fixo do driver: não rode com julgamento em curso; sem g++ estático nem
+##   rootfs, pula)
+test-interactive-testlib:
+	@bash interactive/test-testlib.sh
 
 ## test-no-source — o conf e o tl do PACOTE nunca são `source`ados no servidor (kattis/sidecar.sh, export.sh,
 ##                  gen-problem-json.sh): conf/tl envenenados não executam nada e os valores certos saem
