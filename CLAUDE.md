@@ -239,7 +239,10 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   vendorada em `$workdir/arbitro.bin` e põe o `testlib-adapter.sh` em `$workdir/arbitro`, que traduz argumentos e exit
   codes. Nada no pacote nem no `run.sh` (que é cópia nos pacotes) mudou; sem o include, a chave do `.arbitro-cache` é a
   de antes. ⚠ A 0.9.40 vendorada trava todo interactor que fala primeiro (`skipBom` no stdin, upstream #160/#161): o
-  `prep.sh` conserta só a cópia do árbitro. Sem `tout`→checker e sem `ans` (o instalador avisa). Teste:
+  `prep.sh` conserta só a cópia do árbitro. A
+  mesma edição marca o fim da entrada (`<report-file>.eof`): com ele e o jogador morto o veredicto é RTE, também num
+  `quitf(_ok)`. Sem `tout`→checker e sem `ans`: `arbitro-lint.sh`, lido pelo instalador (recusa quem nunca reprova;
+  `--tout-ok`) e pelo `validate-problem.sh` (soft `arbitro-tout-sem-reprovar`, `arbitro-le-ans`). Teste:
   `interactive/test-testlib.sh` (`make test-interactive-testlib`), sempre com entrada por FIFO: com a entrada já pronta no
   pipe o travamento não aparece.
   Guia: `docs/problema-interativo.md`; técnico: `interactive/README.md`.

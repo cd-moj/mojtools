@@ -6,8 +6,8 @@ Este guia é o protocolo canônico + passo a passo. A parte técnica do driver e
 [`../interactive/README.md`](../interactive/README.md); a mecânica geral de `scripts/`
 em [`correcao-especial.md`](correcao-especial.md).
 
-> **Vem do Polygon?** O `interactor.cpp` entra como árbitro sem mudar nada: ver
-> [Árbitro com a testlib](#árbitro-com-a-testlib-o-interactor-do-polygon).
+> **Vem do Polygon?** O `interactor.cpp` compila como árbitro sem mudança; confira se é ele quem reprova, porque aqui não
+> há checker depois: ver [Árbitro com a testlib](#árbitro-com-a-testlib-o-interactor-do-polygon).
 
 > **Composição**: o interativo é dono dos slots RUN e COMPARE — NÃO compõe com checker
 > testlib nem com submissão de função. Ver os 4 slots em `correcao-especial.md`.
@@ -170,7 +170,7 @@ int main(int argc, char** argv) {
 ### Árbitro com a testlib (o interactor do Polygon)
 
 Desde 31/12/2026 basta o `#include "testlib.h"`: o mojtools compila o árbitro com a testlib dele e traduz os argumentos e
-os códigos de saída. O `interactor.cpp` do Polygon serve como está. Não cole a testlib no fonte, não ponha o `testlib.h`
+os códigos de saída. O `interactor.cpp` do Polygon compila sem mudança. Não cole a testlib no fonte, não ponha o `testlib.h`
 no pacote e não trate exit code nem SIGPIPE à mão.
 
 ```cpp
@@ -202,16 +202,18 @@ moj interactive <pacote> interactor.cpp      # vira scripts/arbitro.cpp
 |---|---|
 | `quitf(_ok, …)` | **Accepted**. Se a mensagem for só um número, ela é o score (ranking, `--score`): `quitf(_ok, "%d", score)` |
 | `quitf(_wa, …)`, `quitf(_pe, …)`, valor fora da faixa ou do formato num `ouf.read…` | **Wrong Answer**, com a mensagem |
-| o jogador parou de falar no meio (fim da entrada num `ouf.read…`) | **Runtime Error** se ele morreu; **Wrong Answer** se saiu com 0 |
+| o jogador saiu com 0 no meio (fim da entrada num `ouf.read…`) | **Wrong Answer** |
+| o jogador morreu (exit ≠ 0 ou sinal) e o árbitro chegou ao fim da entrada | **Runtime Error**, mesmo com `quitf(_ok, …)`: quem lê com `while (!ouf.seekEof())` não vê a diferença entre terminar e quebrar. Se o árbitro decidiu antes do fim da entrada, a decisão dele vale |
 | `quitf(_fail, …)`, teste que o `inf` não consegue ler, crash do árbitro | **UE** (erro do problema), mesmo que o jogador tenha morrido junto |
 | `quitp(…)` / `_pc(…)` | **UE**: ponto parcial por teste não existe no MOJ |
 | terminou sem `quitf` | vale o protocolo do MOJ (a última linha do stderr) |
 
-**Três diferenças para o Polygon.** O `moj interactive` avisa das duas primeiras:
+**Três diferenças para o Polygon.** O `moj interactive` e a validação do pacote avisam das duas primeiras:
 
 - **Não há checker depois do árbitro.** O que ele escreve em `tout` é descartado. No Polygon é comum o interactor terminar
   sempre com `_ok`, gravar o resultado em `tout` e deixar o checker reprovar. Convertido sem mudança, um problema assim
-  **aceita tudo**: traga a conferência do checker para o árbitro e termine com `_wa`.
+  **aceita tudo**: traga a conferência do checker para o árbitro e termine com `_wa`. Se o fonte escreve em `tout` e não
+  tem nenhum `_wa` nem `_pe`, o `moj interactive` recusa (`--tout-ok` instala assim mesmo).
 - **`ans` não existe.** A saída esperada não entra na jaula, onde roda também o programa do aluno. Ler `ans` dá UE. Ponha o
   dado no próprio `tests/input/N` e leia de `inf`.
 - **Só a testlib é encontrada.** Outro cabeçalho seu (`#include "jogo.h"`) não vai para o compilador: junte no `arbitro.cpp`.

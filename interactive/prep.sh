@@ -12,7 +12,8 @@
 # C++ é compilado com -static (o binário roda DENTRO do rootfs da jaula) e cacheado FORA de
 # scripts/ ($pkg/.arbitro-cache — não entra no tl-checksum; o FONTE entra, então mudar o
 # árbitro recalibra e o hash novo recompila). Sem g++ no host — o caso NORMAL num juiz, que
-# só tem compilador na rootfs — cai p/ o g++ do CAGE_ROOT via bwrap.
+# só tem compilador na rootfs — ou com um que não faz binário estático (Fedora sem glibc-static),
+# cai p/ o g++ do CAGE_ROOT via bwrap.
 #
 # TESTLIB (31/12/2026): fonte com `#include "testlib.h"` compila contra a testlib vendorada (testlib/testlib.h; um
 # scripts/testlib.h do pacote tem precedência, como no checker) e entra como $1/arbitro.bin, com o testlib-adapter.sh
@@ -32,9 +33,12 @@ if [[ -n "$_ia_src" ]]; then
   # interactor que fala primeiro travava (TLE). É o conserto do upstream (issue #160, PR #161) aplicado à cópia que só o
   # árbitro usa: na testlib vendorada ele recompilaria todos os checkers e mudaria os validadores. Numa testlib já
   # consertada não casa com nada. Por causa dela o fonte também compila de uma cópia: o include com aspas acha primeiro o
-  # testlib.h da pasta do fonte.
+  # testlib.h da pasta do fonte. A segunda edição deixa <report-file>.eof quando o quitf roda depois do fim da entrada: é
+  # como o adaptador sabe que o jogador já tinha saído, também num quitf(_ok).
   _ia_tl=""; _ia_fl=(); _ia_cp="$_ia_src"; _ia_cpin=/tmp/arbitro.cpp
-  _ia_sed='/^void InStream::init(std::FILE/,/^}/{/^[[:space:]]*skipBom();/d}'
+  _ia_sed='/^void InStream::init(std::FILE/,/^}/{/^[[:space:]]*skipBom();/d}
+/^NORETURN void InStream::quit(TResult/a\
+    if (testlibMode == _interactor && resultName != "" && std::feof(stdin)) { std::FILE *e = std::fopen((resultName + ".eof").c_str(), "w"); if (e) std::fclose(e); }'
   if LC_ALL=C grep -qE $'^(\xef\xbb\xbf)?[[:space:]]*#[[:space:]]*include[[:space:]]*["<]testlib\\.h[">]' "$_ia_src"; then
     _ia_tl="$_ia_pkg/scripts/testlib.h"
     [[ -f "$_ia_tl" ]] || _ia_tl="${MOJTOOLS_DIR:-$PWD}/testlib/testlib.h"
@@ -61,10 +65,12 @@ if [[ -n "$_ia_src" ]]; then
         if [[ -n "$_ia_tl" ]]; then
           mkdir -p "$_ia_cache/src" && cp -f "$_ia_src" "$_ia_cp" && sed "$_ia_sed" "$_ia_tl" > "$_ia_cache/src/testlib.h"
         fi
+        : > "$_ia_cache/compile.log"
         if command -v g++ >/dev/null 2>&1; then
-          g++ -O2 -std=gnu++17 "${_ia_fl[@]}" ${_ia_tl:+-I "${_ia_cp%/*}"} -static -o "$_ia_cache/arbitro.new" "$_ia_cp" 2> "$_ia_cache/compile.log" \
-            && mv -f "$_ia_cache/arbitro.new" "$_ia_bin" && chmod +x "$_ia_bin"
-        elif [[ -n "$_ia_cc" ]] && command -v bwrap >/dev/null 2>&1; then
+          g++ -O2 -std=gnu++17 "${_ia_fl[@]}" ${_ia_tl:+-I "${_ia_cp%/*}"} -static -o "$_ia_cache/arbitro.new" "$_ia_cp" 2> "$_ia_cache/compile.log"
+          _ia_semlib=0; grep -q 'cannot find -l' "$_ia_cache/compile.log" && _ia_semlib=1
+        else _ia_semlib=2; fi
+        if (( _ia_semlib )) && [[ -n "$_ia_cc" ]] && command -v bwrap >/dev/null 2>&1; then
           # TUDO entra SOB /tmp (o --tmpfs). A rootfs é montada READ-ONLY em /; bindar um
           # caminho do host lá dentro faz o bwrap tentar CRIAR o ponto de montagem na raiz RO
           # ("Can't mkdir parents for /…: Read-only file system") => árbitro não compila =>
@@ -73,11 +79,13 @@ if [[ -n "$_ia_src" ]]; then
                 --setenv TMPDIR /tmp \
                 --ro-bind "$_ia_src" /tmp/arbitro.cpp --bind "$_ia_cache" /tmp/out --chdir /tmp \
                 /usr/bin/g++ -O2 -std=gnu++17 "${_ia_fl[@]}" ${_ia_tl:+-I "${_ia_cpin%/*}"} -static -o /tmp/out/arbitro.new "$_ia_cpin" \
-                2> "$_ia_cache/compile.log" \
-            && mv -f "$_ia_cache/arbitro.new" "$_ia_bin" && chmod +x "$_ia_bin"
-        else
+                2> "$_ia_cache/compile.log"
+        elif (( _ia_semlib == 1 )); then
+          echo "interactive/prep: o g++ desta máquina não faz binário estático: instale a libc e a libstdc++ estáticas (Fedora: glibc-static libstdc++-static), ou aponte CAGE_ROOT para uma rootfs com g++" >&2
+        elif (( _ia_semlib == 2 )); then
           echo "interactive/prep: nenhum g++ p/ compilar o árbitro (host sem g++ e sem CAGE_ROOT com toolchain)" >&2
         fi
+        [[ -x "$_ia_cache/arbitro.new" ]] && mv -f "$_ia_cache/arbitro.new" "$_ia_bin"
         [[ -x "$_ia_bin" ]] || { echo "interactive/prep: FALHA ao compilar o árbitro:" >&2; cat "$_ia_cache/compile.log" >&2 2>/dev/null; }
       fi
     } 9>"$_ia_cache/.lock"
@@ -108,4 +116,4 @@ fi
 
 # sem árbitro, o run.sh interativo não tem o que rodar -> /tmp/out vazio -> UE (visível)
 (( _ia_ok )) || echo "interactive/prep: árbitro NÃO materializado (scripts/arbitro.{cpp,py,sh} ausente ou falhou)" >&2
-unset _ia_pkg _ia_dst _ia_src _ia_cache _ia_cc _ia_hash _ia_bin _ia_ok _ia_tl _ia_fl _ia_cp _ia_cpin _ia_sed
+unset _ia_pkg _ia_dst _ia_src _ia_cache _ia_cc _ia_hash _ia_bin _ia_ok _ia_tl _ia_fl _ia_cp _ia_cpin _ia_sed _ia_semlib

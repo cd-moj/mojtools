@@ -14,7 +14,8 @@
 #   html_builds       — o render-statement.sh renderiza o enunciado PT
 #   secao_entrada, secao_saida — o enunciado tem `## Entrada` e `## Saída` (Input/Output/Salida, de 1 a 3 `#`), OU
 #                       uma seção `## Interação` (Interaction/Interacción), que vale pelo PAR (problema interativo).
-#                       Soft: `interativo-sem-secao-interacao` (há scripts/arbitro.* e não há a seção) e
+#                       Soft: `arbitro-tout-sem-reprovar`/`arbitro-le-ans` (interactor do Polygon que conta com o checker
+#                       ou com a resposta do júri, interactive/arbitro-lint.sh), `interativo-sem-secao-interacao` (há scripts/arbitro.* e não há a seção) e
 #                       `secao-interacao-sem-arbitro` (a seção substitui Entrada/Saída sem árbitro no pacote)
 #   html_builds_<lang>, secao_entrada_<lang>, secao_saida_<lang> — idem p/ cada tradução
 #                       docs/enunciado.<lang>.md presente (statement-langs.sh); nota de exemplo sem
@@ -112,6 +113,14 @@ if [[ -n "$ebody" ]]; then
   elif (( ! _e_inter )) && grep -qiE "$RX_INT" <<<"$ebody" && ! { grep -qiE "$RX_ENT" <<<"$ebody" && grep -qiE "$RX_SAI" <<<"$ebody"; }
   then render_leak="${render_leak}secao-interacao-sem-arbitro "; fi
 fi
+# o árbitro com a testlib que conta com o que o MOJ não tem (SOFT; o porquê está no arbitro-lint.sh)
+for _e_src in "$PKG"/scripts/arbitro.{cpp,cc,cxx,c++}; do
+  [[ -f "$_e_src" ]] || continue
+  _e_lint=" $(bash "$SELF/interactive/arbitro-lint.sh" "$_e_src" 2>/dev/null | tr '\n' ' ')"
+  [[ "$_e_lint" == *" tout-sem-reprovar "* ]] && render_leak="${render_leak}arbitro-tout-sem-reprovar "
+  [[ "$_e_lint" == *" ans "* ]] && render_leak="${render_leak}arbitro-le-ans "
+  break
+done
 # --- traduções (docs/enunciado.<lang>.md): cada uma renderiza e tem as seções (HARD, como a PT) ---
 for _tl in $(stmt_langs_of "$PKG"); do
   [[ "$_tl" == pt ]] && continue

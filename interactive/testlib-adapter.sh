@@ -13,11 +13,14 @@
 #   _ok                0      →  a mensagem (só o número = score)   →  Accepted
 #   _wa                1      →  WRONG <mensagem>                   →  Wrong Answer
 #   _pe / _dirt        2/4    →  WRONG wrong output format: <msg>   →  Wrong Answer
-#   fim da entrada     8      →  o jogador morreu: nenhum           →  Runtime Error
-#                                saiu com 0: WRONG o programa …     →  Wrong Answer
+#   fim da entrada     8      →  WRONG o programa encerrou antes…   →  Wrong Answer
 #   _fail              3      →  aborta                             →  UE (erro do problema)
 #   _points/_pc/crash  7/50+… →  aborta                             →  UE (erro do problema)
 #   sem quitf          —      →  nada muda: vale o protocolo do MOJ (a última linha do stderr)
+#
+# JOGADOR QUE MORREU (exit != 0 ou sinal) e o árbitro chegou ao fim da entrada: Runtime Error, qualquer que seja o quitf de
+# acerto ou erro. O interactor que lê até o fim (`while (!ouf.seekEof())`) não distingue quem terminou de quem quebrou. Se
+# ele decidiu ANTES do fim da entrada, a decisão vale, como no driver.
 #
 # `tout` é descartado (não há checker depois do árbitro) e o answer-file é VAZIO (tests/output não entra na jaula, onde
 # roda também o programa do aluno): ler `ans` dá _fail = UE, com o nome do arquivo na mensagem.
@@ -43,15 +46,20 @@ if [[ ! -e "$MSG" ]]; then
 fi
 
 msg="$(tr '\n\r\t' '   ' < "$MSG")"
+# o .eof é a testlib do prep.sh dizendo que o stdin já tinha acabado quando o quitf rodou. O `time` do jogador também segura
+# o FIFO: se acabou, ele já saiu e o aluno.time (do driver) está completo — o veredicto não depende de quem termina antes
+eof=0; [[ -e "$MSG.eof" ]] && eof=1
+if (( eof )) && [[ "$rc" == [01248] ]] && grep -Eqi '(non-zero|signal)' /tmp/aluno.time 2>/dev/null; then
+  echo "ARBITRO (testlib): o programa morreu no meio da conversa (o árbitro disse, exit $rc: $msg)" >&2
+  exit 1                                      # sem resultado e com jogador morto o driver dá Runtime Error
+fi
 case "$rc" in
   0) # o prefixo "ok" impede que uma mensagem que comece com WRONG vire Wrong Answer; número puro é o score do ranking
      if [[ "$msg" =~ ^-?[0-9]+([.][0-9]+)?$ ]]; then echo "$msg" >&2; else echo "ok${msg:+ $msg}" >&2; fi ;;
   1) echo "WRONG ${msg:-wrong answer}" >&2 ;;
-  2|4) echo "WRONG wrong output format: $msg" >&2 ;;
-  8) # o fim da entrada só chega depois que o `time` do jogador saiu, então o aluno.time (do driver) já está completo
-     echo "unexpected eof: $msg" >&2
-     grep -Eqi '(non-zero|signal)' /tmp/aluno.time 2>/dev/null && exit 1
-     echo "WRONG o programa encerrou antes do fim da conversa" >&2 ;;
+  2|4|8) # 8 sem o .eof = o byte 0xFF, que a testlib 0.9.40 lê como fim da entrada: é formato errado
+     if (( rc == 8 && eof )); then echo "WRONG o programa encerrou antes do fim da conversa" >&2
+     else echo "WRONG wrong output format: $msg" >&2; fi ;;
   3) aborta "_fail: $msg" ;;
   7) aborta "_points não é suportado (ranking: quitf(_ok, \"%d\", score)): $msg" ;;
   *) aborta "exit $rc: $msg" ;;

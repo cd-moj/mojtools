@@ -39,7 +39,7 @@ check:
 	@bad="$$(git ls-files -s 'lang/*/compile.sh' 'lang/*/run.sh' 'lang/*/compare.sh' 'lang/compare.sh' \
 	         'testlib/checker-bridge.sh' 'testlib/compare-stub.sh' \
 	         'interactive/prep.sh' 'interactive/run.sh' 'interactive/compare.sh' \
-	         'interactive/summary-score.sh' 'interactive/prep-stub.sh' 'interactive/testlib-adapter.sh' \
+	         'interactive/summary-score.sh' 'interactive/prep-stub.sh' 'interactive/testlib-adapter.sh' 'interactive/arbitro-lint.sh' \
 	         'interactive/compare-stub.sh' 'interactive/summary-stub.sh' 2>/dev/null \
 	         | awk '$$1 != "100755" { print "    " $$4 }')"; \
 	if [ -n "$$bad" ]; then \

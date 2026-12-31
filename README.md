@@ -400,8 +400,9 @@ O árbitro recebe o teste como argumento e conversa com a solução por FIFOs. A
 stderr do árbitro é o resultado (`WRONG <motivo>` reprova). Com `--score`, o problema vira um ranking
 (a nota é o desempenho, não o acerto).
 
-Em C++ o árbitro pode usar a **testlib**: basta o `#include "testlib.h"`, e o `interactor.cpp` do Polygon entra como está
-(`registerInteraction`, `quitf`). Não há checker depois do árbitro (`tout` é descartado) nem `ans`: ver
+Em C++ o árbitro pode usar a **testlib**: basta o `#include "testlib.h"`, e o `interactor.cpp` do Polygon compila sem
+mudança (`registerInteraction`, `quitf`). Confira se é ele quem reprova: não há checker depois do árbitro (`tout` é
+descartado) nem `ans`. Ver
 [Árbitro com a testlib](docs/problema-interativo.md#árbitro-com-a-testlib-o-interactor-do-polygon).
 
 Por padrão o instalador escreve driver para **todas** as linguagens que o mojtools conhece;
@@ -772,7 +773,8 @@ interativo; `SAMPLE=no` não dispensa), `examples_present`, `tests_paired`, `has
 
 Alguns avisos são só informativos e **não** reprovam: LaTeX vazando na prosa do enunciado, exemplo
 escrito à mão no texto, checker commitado como binário, interativo (`scripts/arbitro.*`) sem a seção
-`## Interação` (`interativo-sem-secao-interacao`) e a seção `## Interação` no lugar de Entrada/Saída num pacote sem
+`## Interação` (`interativo-sem-secao-interacao`), árbitro com a testlib que conta com o checker ou com a resposta do júri
+(`arbitro-tout-sem-reprovar`, `arbitro-le-ans`) e a seção `## Interação` no lugar de Entrada/Saída num pacote sem
 árbitro (`secao-interacao-sem-arbitro`).
 
 Se o pacote passa, o script chama o `gen-problem-json.sh` sozinho.

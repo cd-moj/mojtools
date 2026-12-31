@@ -1,6 +1,6 @@
 #!/bin/bash
 # install-interactive.sh <pkgdir> <arbitro.{cpp,cc,cxx,c++,py,sh}> [--score] [--langs "c cpp py sh"]
-#   [--keep-compare]
+#   [--keep-compare] [--tout-ok]
 # NORMALIZA um problema INTERATIVO do MOJ: instala o árbitro em scripts/, o DRIVER comum
 # (prep.sh+run.sh) em scripts/c/ com symlinks p/ as demais linguagens, o compare genérico
 # do protocolo e (com --score) o summary de ranking. Tutorial:
@@ -9,7 +9,8 @@
 #   --langs "..."  : restringe as linguagens com driver (default: TODAS as de mojtools/lang
 #                    — linguagem SEM o driver julgaria NÃO-interativamente, errado)
 #   --keep-compare : preserva um scripts/compare.sh custom já existente
-# Árbitro C++ com `#include "testlib.h"` (o interactor do Polygon) entra sem mudança: o prep compila contra a testlib do
+#   --tout-ok      : aceita interactor que escreve em `tout` e nunca reprova (ver arbitro-lint.sh)
+# Árbitro C++ com `#include "testlib.h"` (o interactor do Polygon) compila sem mudança: o prep compila contra a testlib do
 # mojtools e o testlib-adapter.sh traduz o quitf.
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -18,10 +19,11 @@ USO='uso: install-interactive.sh <pkgdir> <arbitro.cpp|.py|.sh> [--score] [--lan
 PKG="${1:?$USO}"
 SRC="${2:?$USO}"
 shift 2
-SCORE=0; KEEPCMP=0; LANGS=""
+SCORE=0; KEEPCMP=0; TOUTOK=0; LANGS=""
 while [[ $# -gt 0 ]]; do case "$1" in
   --score) SCORE=1; shift;;
   --keep-compare) KEEPCMP=1; shift;;
+  --tout-ok) TOUTOK=1; shift;;
   --langs) LANGS="${2:?--langs precisa da lista}"; shift 2;;
   *) echo "opção desconhecida: $1" >&2; exit 1;;
 esac; done
@@ -31,6 +33,17 @@ PKG="$(cd "$PKG" && pwd)"
 [[ -d "$PKG/tests/input" || -f "$PKG/conf" ]] || { echo "ERRO: $PKG não parece um pacote MOJ" >&2; exit 1; }
 ext="${SRC##*.}"
 case "$ext" in cpp|cc|cxx|c++|py|sh) ;; *) echo "ERRO: árbitro deve ser .cpp/.cc/.cxx/.c++/.py/.sh (ou adapte scripts/arbitro à mão)" >&2; exit 1;; esac
+
+# TESTLIB: o que o Polygon faz e o MOJ não faz, dito na máquina do autor antes de mexer no pacote
+if [[ "$ext" == c* ]]; then
+  for cod in $("$HERE/arbitro-lint.sh" "$SRC"); do case "$cod" in
+    tout-sem-reprovar)
+      echo "$( ((TOUTOK)) && echo aviso || echo ERRO ): o árbitro escreve em 'tout' e nunca reprova (nenhum _wa nem _pe). No Polygon quem reprovava era o CHECKER; no MOJ não há checker depois do árbitro e toda resposta seria aceita. Traga a conferência para o árbitro e termine com quitf(_wa, …)" >&2
+      ((TOUTOK)) || { echo "      (--tout-ok instala assim mesmo)" >&2; exit 1; } ;;
+    tout) echo "aviso: o árbitro escreve em 'tout' — no MOJ isso é descartado e não há checker depois dele. Confira se é o árbitro quem reprova (quitf(_wa, …))" >&2 ;;
+    ans)  echo "aviso: o árbitro lê 'ans' — a resposta do júri NÃO entra na jaula (vira UE em todo teste). Ponha o dado em tests/input e leia de 'inf'" >&2 ;;
+  esac; done
+fi
 
 # COMPOSIÇÃO: o interativo OCUPA a execução por linguagem (scripts/<lang> vira symlink p/ c)
 # e tem compare próprio — NÃO compõe com submissão-de-função nem com checker testlib
@@ -48,8 +61,7 @@ mkdir -p "$PKG/scripts/c"
 [[ "$(readlink -f "$SRC")" != "$(readlink -f "$PKG/scripts/arbitro.$ext" 2>/dev/null)" ]] \
   && cp "$SRC" "$PKG/scripts/arbitro.$ext"
 
-# TESTLIB: o pacote não carrega o testlib.h (a mesma regra do install-checker.sh), e o que o Polygon faz e o MOJ não faz
-# (checker depois do interactor, answer-file) é dito aqui, na máquina do autor
+# TESTLIB: o pacote não carrega o testlib.h (a mesma regra do install-checker.sh)
 if [[ -f "$PKG/scripts/testlib.h" ]]; then
   if cmp -s "$PKG/scripts/testlib.h" "$HERE/../testlib/testlib.h"; then
     rm -f "$PKG/scripts/testlib.h"
@@ -58,13 +70,6 @@ if [[ -f "$PKG/scripts/testlib.h" ]]; then
     echo "aviso: scripts/testlib.h local DIFERE do vendorado e TEM PRECEDÊNCIA — mantenha só se for intencional"
   fi
 fi
-if [[ "$ext" == c* ]] && grep -q 'registerInteraction' "$PKG/scripts/arbitro.$ext"; then
-  grep -qE '(^|[^A-Za-z0-9_.])tout[[:space:]]*(<<|\.)' "$PKG/scripts/arbitro.$ext" && \
-    echo "aviso: o árbitro escreve em 'tout' — no MOJ não há checker depois do árbitro e isso é descartado: quem decide é o quitf dele. Se no Polygon o CHECKER é que reprovava, traga a conferência para o árbitro" >&2
-  grep -qE '(^|[^A-Za-z0-9_.])ans\.(read|eof|seek|skip|next|cur)' "$PKG/scripts/arbitro.$ext" && \
-    echo "aviso: o árbitro lê 'ans' — a resposta do júri NÃO entra na jaula (vira UE em todo teste). Ponha o dado em tests/input e leia de 'inf'" >&2
-fi
-
 # driver comum em scripts/c/, symlink de diretório p/ as outras linguagens.
 #   prep.sh -> STUB (roda NO HOST: o build-and-test dá source nele; o de verdade mora no mojtools)
 #   run.sh  -> CÓPIA REAL (entra NA JAULA: o cage-run monta o arquivo como /tmp/script e o

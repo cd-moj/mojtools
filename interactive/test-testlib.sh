@@ -83,6 +83,8 @@ int main(int argc, char* argv[]) {
     if (m == "mojok")  { std::cerr << "log\n7" << std::endl; return 0; }
     if (m == "mojwa")  { std::cerr << "WRONG na mao" << std::endl; return 0; }
     if (m == "mudo")   return 0;
+    if (m == "conta")  { int n = 0; while (!ouf.seekEof()) { ouf.readInt(); n++; } quitf(_ok, "%d consultas", n); }
+    if (m == "linha")  { std::string l = ouf.readLine(); if (l != "sim") quitf(_wa, "esperava sim"); quitf(_ok, "sim"); }
     quitf(_fail, "modo %s", m.c_str());
 }
 CPP
@@ -107,6 +109,10 @@ printf '#!/bin/bash\nread -r m; echo 1; exit 7\n'                               
 printf '#!/bin/bash\nread -r m; echo 1; kill -SEGV $$\n'                        > "$W/pl-segv.sh"
 printf '#!/bin/bash\nread -r m; exit 7\n'                                       > "$W/pl-morre-ja.sh"
 printf '#!/bin/bash\nread -r m; exit 0\n'                                       > "$W/pl-le.sh"
+printf '#!/bin/bash\nread -r m; kill -ABRT $$\n'                                > "$W/pl-aborta.sh"
+printf '#!/bin/bash\nread -r m; echo 1; echo 2; exit 0\n'                       > "$W/pl-dois.sh"
+printf '#!/bin/bash\nread -r m; echo 42; read -r r; exit 7\n'                   > "$W/pl-acerta-e-7.sh"
+printf '#!/bin/bash\nread -r m; printf "\\377\\n"; read -r r; exit 0\n'         > "$W/pl-ff.sh"
 
 # run_case <pacote> <teste> <jogador>  -> RC (driver), /tmp/out, CMP (exit do compare)
 run_case(){
@@ -145,6 +151,19 @@ run_case jogo "42 10" pl-sai0.sh;          ck "SIGPIPE já ignorado: saiu com 0 
 run_case jogo "x"     pl-morre-ja.sh;      ck "SIGPIPE já ignorado: teste inválido -> UE"   "$UE"
 trap - PIPE
 
+run_case jogo "42 10" pl-ff.sh;            ck "byte 0xFF com o jogador vivo -> WA de formato" "$WA"' && out_is "WRONG wrong output format*"'
+for i in 1 2 3 4 5; do run_case jogo "42 10" pl-acerta-e-7.sh; eval "$AC" || break; done
+ck "decidiu antes do fim da entrada: vale, 5 de 5 -> AC" "$AC"
+
+echo "== o interactor que lê até o fim da entrada =="
+run_case fins conta pl-dois.sh;     ck "terminou com 0 -> AC"                         "$AC"' && out_is "ok 2 consultas"'
+run_case fins conta pl-aborta.sh;   ck "SIGABRT sem escrever nada -> RTE, não AC"     "$RTE"
+run_case fins conta pl-morre.sh;    ck "exit 7 depois de escrever -> RTE, não AC"     "$RTE"
+run_case fins conta pl-segv.sh;     ck "SIGSEGV depois de escrever -> RTE, não AC"    "$RTE"
+run_case fins linha pl-le.sh;       ck "readLine: saiu com 0 -> WA"                   "$WA"' && out_is "WRONG esperava sim"'
+run_case fins linha pl-morre-ja.sh; ck "readLine: exit 7 -> RTE"                      "$RTE"
+run_case fins linha pl-aborta.sh;   ck "readLine: SIGABRT -> RTE"                     "$RTE"
+
 echo "== os outros fins =="
 run_case fins score pl-le.sh;       ck "_ok só com número -> o score puro"            "$AC"' && out_is 15 && grep -qx "SCORE=15" "$W/cmp"'
 run_case fins vazia pl-le.sh;       ck "_ok sem mensagem -> AC"                       "$AC"' && out_is ok'
@@ -168,6 +187,17 @@ cp "$MOJTOOLS_DIR/testlib/testlib.h" "$W/jogo/scripts/testlib.h"; cp "$W/jogo/sc
 bash "$HERE/install-interactive.sh" "$W/jogo" "$W/i.cpp" > "$W/inst" 2>&1; irc=$?
 ck "instala o interactor e tira o testlib.h idêntico" '[[ $irc == 0 && ! -e $W/jogo/scripts/testlib.h ]] || { cat "$W/inst"; false; }'
 ck "avisa que o tout é descartado"                    'grep -q "tout" "$W/inst" && ! grep -q "answer\|do júri" "$W/inst"'
+sed 's/_wa/_ok/' "$W/i.cpp" > "$W/semwa.cpp"
+bash "$HERE/install-interactive.sh" "$W/local" "$W/semwa.cpp" > "$W/inst" 2>&1; irc=$?
+ck "recusa quem escreve em tout e nunca reprova"      '[[ $irc == 1 ]] && grep -q "ERRO.*tout" "$W/inst" && ! grep -q registerInteraction "$W/local/scripts/arbitro.cpp"'
+ck "comentário não conta"                             '[[ "$("$HERE/arbitro-lint.sh" <(sed "s,tout <<,// tout <<," "$W/semwa.cpp"))" == "" ]]'
+mkdir -p "$W/local/docs"; cp "$W/semwa.cpp" "$W/local/scripts/arbitro.cpp"; printf '%% T\n\nx\n\n## Interação\n\ny\n' > "$W/local/docs/enunciado.md"
+( cd "$MOJTOOLS_DIR" && MOJ_WORKROOT="$W" RUNDIR="$W/run" bash validate-problem.sh "$W/local" x#y ) > "$W/val" 2>&1
+ck "o validate-problem avisa o mesmo, sem reprovar por isso" 'grep -rqs "arbitro-tout-sem-reprovar" "$W/val" "$W/run" || { tail -5 "$W/val"; false; }'
+if [[ -n "${CAGE_ROOT:-}" ]] && builtin command -v g++ >/dev/null; then
+  rm -rf "$W/nativo/.arbitro-cache"; ( unset -f command; prep nativo )
+  ck "g++ do host sem libs estáticas: compila com o da rootfs" '[[ -x $W/nativo.dir/arbitro ]] || { cat "$W/nativo.err"; false; }'
+fi
 bash "$HERE/install-interactive.sh" "$W/fins" "$W/fins/scripts/arbitro.cpp" > "$W/inst" 2>&1
 ck "avisa que o ans não existe na jaula"              'grep -q "do júri" "$W/inst" && ! grep -q "tout" "$W/inst"'
 

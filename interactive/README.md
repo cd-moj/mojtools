@@ -55,18 +55,24 @@ mora no mojtools, fora do pacote: pacote já instalado e a cópia do `run.sh` de
 | `_ok` | 0 | `ok <mensagem>`, ou só o número (score) | AC |
 | `_wa` | 1 | `WRONG <mensagem>` | WA |
 | `_pe`, `_dirt` | 2, 4 | `WRONG wrong output format: <mensagem>` | WA |
-| fim inesperado da entrada (`-DENABLE_UNEXPECTED_EOF`) | 8 | jogador morto (`/tmp/aluno.time`): exit 1 sem resultado; senão `WRONG o programa encerrou antes…` | RTE / WA |
+| fim inesperado da entrada (`-DENABLE_UNEXPECTED_EOF`) | 8 | `WRONG o programa encerrou antes…` | WA |
+| qualquer um dos de cima, com o stdin no fim **e** o jogador morto (`/tmp/aluno.time`) | 0–8 | exit 1, sem resultado | RTE |
 | `_fail`, `_points`, `_pc` (`-DPC_BASE_EXIT_CODE=50`), crash | 3, 7, 50+, 128+ | morre por SIGABRT | UE |
 | sem `quitf` | — | nada: vale a última linha do stderr | — |
 
 - **UE por SIGABRT, e não por exit ≠ 0:** com o jogador morto o driver lê exit ≠ 0 como RTE, e quando o árbitro dá `_fail`
   o jogador costuma morrer junto.
+- **RTE pelo fim da entrada:** o `prep.sh` acrescenta uma linha ao `quit` da cópia da testlib, que deixa `<report-file>.eof`
+  quando o stdin já acabou. O `time` do jogador segura o mesmo FIFO; se o stdin acabou, ele já saiu e o `aluno.time` está
+  completo. Por isso o veredicto não depende de quem termina antes. Sem o `.eof`, o resultado do árbitro manda.
 - **SIGPIPE ignorado**, como no Polygon: quem acerta e sai sem ler a última linha continua certo. Não dá para contar com o
   SIGPIPE de qualquer forma: o agente é serviço do systemd (`IgnoreSIGPIPE=yes`) e a jaula herda o sinal ignorado.
 - **`skipBom` no stdin:** na testlib 0.9.40 (a vendorada) o `registerInteraction` procura um BOM no stdin, ou seja, espera
   o jogador falar, e todo interactor que fala primeiro trava. O `prep.sh` aplica o conserto do upstream (issue #160, PR
   #161) só na cópia que compila com o árbitro. A vendorada fica como está: mudá-la recompila todos os checkers e altera os
   validadores. Com uma testlib já consertada o `sed` não acha nada e pode sair.
+- `arbitro-lint.sh` diz o que o interactor usa e o MOJ não tem (`tout`, `ans`). O instalador recusa quem escreve em `tout` e
+  nunca reprova (`--tout-ok` força); o `validate-problem.sh` avisa (`arbitro-tout-sem-reprovar`, `arbitro-le-ans`).
 - `tout` vai p/ `/dev/null`; o answer-file é vazio, com um nome que explica a si mesmo na mensagem do `_fail`.
 
 ## Limitações v1
