@@ -446,6 +446,9 @@ fi
 # tão rápido quanto uma saída normal e o exit (128+sinal) não muda. O `ulimit -c` do bash conta blocos de 1024 bytes, daí
 # o prlimit (util-linux), em bytes. O limite duro impede o programa de subir de volta. Sem prlimit: `ulimit -c 0` (não
 # grava core em arquivo; o pipe segue lento).
+# MOJ_CAGE_ARBITRO=<pasta> (problema interativo, 31/12/2026): entra só leitura em /tmp/moj, com o árbitro, o `jogador` e o
+# binfile.sh (interactive/prep.sh). O build-and-test só a define para rodar os testes, nunca para compilar.
+[[ -n "${MOJ_CAGE_ARBITRO:-}" ]] && BWRAPPARAM+=" --ro-bind $MOJ_CAGE_ARBITRO /tmp/moj"
 ([[ "${MOJ_CAGE_FSIZE:-}" =~ ^[0-9]+$ ]] && ulimit -f "$MOJ_CAGE_FSIZE" 2>/dev/null
  prlimit --pid "$BASHPID" --core=1:1 >/dev/null 2>&1 \
    || { ulimit -c 0 2>/dev/null; echo "cage-run: aviso: RLIMIT_CORE=1 falhou (sem prlimit, ou limite duro já 0): crash pode passar pelo tratador de core dump" >&2; }

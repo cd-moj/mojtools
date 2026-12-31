@@ -236,8 +236,8 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   a proteção por linguagem (trap PIPE / excepthook+`os._exit(0)` / `SIG_IGN`); regressão:
   `interactive/test-driver.sh` (13 casos, /tmp fixo — dev/container). **Árbitro com a testlib (31/12/2026, Daniel
   Saad)**: `arbitro.cpp` com `#include "testlib.h"` (o interactor do Polygon, sem mudança) ⇒ o `prep.sh` compila contra a
-  vendorada em `$workdir/arbitro.bin` e põe o `testlib-adapter.sh` em `$workdir/arbitro`, que traduz argumentos e exit
-  codes. Nada no pacote nem no `run.sh` (que é cópia nos pacotes) mudou; sem o include, a chave do `.arbitro-cache` é a
+  vendorada em `arbitro.bin` e põe o `testlib-adapter.sh` em `arbitro`, que traduz argumentos e exit
+  codes. Nada no pacote mudou; sem o include, a chave do `.arbitro-cache` é a
   de antes. ⚠ A 0.9.40 vendorada trava todo interactor que fala primeiro (`skipBom` no stdin, upstream #160/#161): o
   `prep.sh` conserta só a cópia do árbitro. A
   mesma edição marca o fim da entrada (`<report-file>.eof`): com ele e o jogador morto o veredicto é RTE, também num
@@ -245,6 +245,15 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   `--tout-ok`) e pelo `validate-problem.sh` (soft `arbitro-tout-sem-reprovar`, `arbitro-le-ans`). Teste:
   `interactive/test-testlib.sh` (`make test-interactive-testlib`), sempre com entrada por FIFO: com a entrada já pronta no
   pipe o travamento não aparece.
+  **Contexto do jogador (31/12/2026)**: o programa do aluno roda pelo `interactive/jogador.c`, em namespaces próprios dentro
+  da jaula: `/tmp`, `/proc`, `/dev/shm` e processos só dele, o resto só leitura; os filhos que ele deixa terminam antes de o
+  driver ler o resultado. Sem namespace na máquina: reserva com Landlock e AVISO no `run-trace.log` (`check-deps.sh`
+  confere). O que é do driver (árbitro, `jogador`, `binfile.sh`) fica em `IA_DIR`, fora do diretório da compilação, e entra
+  em `/tmp/moj` só nos testes (`MOJ_CAGE_ARBITRO` do `cage-run.sh`). ⚠ O `$workdir` é do ALUNO depois da compilação: nada de
+  lá decide veredicto. O `run.sh` segue em cópia nos pacotes, mas o juiz roda o do mojtools quando o hash da cópia está em
+  `interactive/run.sh.versoes` ⇒ **mudou o `run.sh`, acrescente o hash em cima e não tire nenhum já publicado** (`make check`
+  cobra o atual). `run.sh` editado pelo autor roda como está, sem o contexto, com AVISO. Teste: `interactive/test-contexto.sh`
+  (`make test-interactive-contexto`).
   Guia: `docs/problema-interativo.md`; técnico: `interactive/README.md`.
 - `fn/` — **submissão de função normalizada**: `install-fn.sh <pkg> [--langs …]` instala os
   drivers-template de `script-templates/submissao-de-funcao/files/` (fonte única com o editor

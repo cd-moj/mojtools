@@ -66,6 +66,18 @@ report "== compiladores/runtimes ($([[ -n "$ROOTFS" ]] && printf 'rootfs=%s' "$R
 for c in $COMPILERS; do _have_lang "$c" || { report "  ausente: $c"; ((miss_lang++)); }; done
 (( miss_lang == 0 )) && report "  OK (todos presentes)."
 
+# Contexto do jogador no problema interativo (interactive/jogador.c) — dep MOLE: um namespace aberto DENTRO da jaula. Sem ele
+# o julgamento roda na reserva (Landlock), com AVISO no run-trace.log.
+report "== namespace dentro da jaula (problema interativo) =="
+if ! command -v bwrap >/dev/null 2>&1 || ! command -v unshare >/dev/null 2>&1; then report "  não conferido (sem bwrap ou sem unshare)"
+elif bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /tmp --unshare-all --uid 65534 --gid 65534 \
+       unshare -U -m -p -i -f --map-current-user --mount-proc true 2>/dev/null; then report "  OK."
+else
+  report "  ausente (opcional): a jaula não deixa abrir outro namespace (kernel.apparmor_restrict_unprivileged_userns,"
+  report "  user.max_user_namespaces). Reserva: Landlock $(grep -qw landlock /sys/kernel/security/lsm 2>/dev/null && echo presente || echo "ausente ou ilegível")"
+  ((miss_soft++))
+fi
+
 # Bit de execução dos scripts de linguagem — dep DURA, e não é firula: o cage-run.sh monta cada um
 # como /tmp/script (bind READ-ONLY) e o executa DIRETO (`timeout $TLE /tmp/script`, sem `bash`).
 # Sem +x é "Permission denied" e não dá nem p/ consertar de dentro da jaula. O `kt` nasceu 644 no git

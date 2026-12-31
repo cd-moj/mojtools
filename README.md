@@ -1035,8 +1035,8 @@ check-deps.sh [--rootfs DIR] [--quiet]
 ```
 
 Diz o que falta na máquina. Sem `--rootfs`, confere os compiladores no `PATH` do host. Com
-`--rootfs`, confere os compiladores dentro do rootfs e só o runtime no host. Sai com erro apenas se
-faltar dependência **dura**.
+`--rootfs`, confere os compiladores dentro do rootfs e só o runtime no host. Diz também se a jaula deixa abrir
+outro namespace, que é o contexto do programa do aluno no problema interativo. Sai com erro apenas se faltar dependência **dura**.
 
 ### `stress-cage.sh`: testar o sandbox
 
@@ -1063,7 +1063,7 @@ uma revisão humana.
 | Alvo | O que faz |
 |---|---|
 | `make help` | lista os alvos |
-| `make check` | roda `bash -n` em todos os `.sh` **e confere o bit +x no ÍNDICE DO GIT** dos drivers que a jaula executa (`lang/*/{compile,run,compare}.sh`, os stubs de `testlib/` e de `interactive/`) — é o gate que impediu uma linguagem inteira de não rodar em juiz nenhum. **Rode antes de commitar** |
+| `make check` | roda `bash -n` em todos os `.sh` **e confere o bit +x no ÍNDICE DO GIT** dos drivers que a jaula executa (`lang/*/{compile,run,compare}.sh`, os stubs de `testlib/` e de `interactive/`) e que o `interactive/run.sh` está em `run.sh.versoes` — é o gate que impediu uma linguagem inteira de não rodar em juiz nenhum. **Rode antes de commitar** |
 | `make deps` | o `check-deps.sh` |
 | `make sysroot` | constrói o rootfs e exporta para um diretório |
 | `make sysroot-image` | só a imagem, sem exportar |

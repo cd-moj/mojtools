@@ -5,7 +5,10 @@
 # FIFOs, e materializa o RESULTADO em /tmp/out p/ o compare decidir o veredicto.
 #
 # Protocolo (tutorial: mojtools/docs/problema-interativo.md):
-#   - árbitro = /tmp/dir/arbitro (materializado pelo prep.sh), recebe o teste em argv[1];
+#   - árbitro = /tmp/moj/arbitro (materializado pelo prep.sh; /tmp/dir/arbitro quando a pasta /tmp/moj não foi montada),
+#     recebe o teste em argv[1];
+#   - o jogador roda pelo /tmp/moj/jogador (interactive/jogador.c), que lhe dá o contexto dele: os arquivos dele em
+#     /tmp/dir, a pasta /tmp/jogador, que é onde ele começa e onde pode gravar, e só os processos dele;
 #   - árbitro stdout -> stdin do jogador; jogador stdout -> stdin do árbitro (stdbuf -oL);
 #   - a ÚLTIMA linha do stderr do árbitro é o RESULTADO: score/info no sucesso,
 #     "WRONG <motivo>" no erro. (Compat: árbitro que grava /tmp/out direto é respeitado.)
@@ -15,8 +18,10 @@
 #     morto) ou WRONG (saiu sem ler); qualquer outro sinal = erro do JUIZ -> UE; exit != 0
 #     sem resultado = UE. De árbitro morto/anormal só se honra /tmp/out explícito ou última
 #     linha "WRONG …" — linha de log benigna viraria AC FALSO (compare: não-WRONG = SCORE).
-#   - TL: o juiz manda TERM; materializamos o que houver e saímos 0 (o TLE sai pelo
-#     tempo medido, como em qualquer problema).
+#   - Só vale resultado de árbitro que TERMINOU: sem o registro do `time` dele, ou num TERM, fica no máximo um WRONG.
+#   - TL: o juiz manda TERM e saímos 0 (o TLE sai pelo tempo medido, como em qualquer problema).
+#   - Este arquivo vai em CÓPIA para o pacote, mas o build-and-test roda o do mojtools quando a cópia é de uma versão
+#     publicada (run.sh.versoes).
 
 exec 2>/tmp/stderrlog
 
@@ -24,20 +29,48 @@ exec 2>/tmp/stderrlog
 # não-vazia do log (stderr) dele. NUNCA recriar /tmp/out (é um bind de arquivo): só '>'.
 materializa() {
   [[ -s /tmp/out ]] && return 0
-  [[ -s /tmp/arbitro.log ]] || return 0
-  grep -v '^[[:space:]]*$' /tmp/arbitro.log | tail -n1 > /tmp/out
+  ultima_linha && printf '%s\n' "$ULTIMA" > /tmp/out
+}
+
+# ultima_linha: a última linha não vazia do stderr do árbitro, em ULTIMA (bytes, em qualquer codificação). Só vale lida até o
+# fim: o exit do grep e do tail vem junto (1 no grep = não há linha), e se um deles não terminou o próprio bash relê o log
+ultima_linha() {
+  local r LC_ALL=C; ULTIMA=""
+  if r="$(LC_ALL=C grep -av '^[[:space:]]*$' /tmp/arbitro.log 2>/dev/null | tail -n1; echo "fim ${PIPESTATUS[*]}")" 2>/dev/null; then
+    case "${r##*$'\n'}" in
+      "fim 0 0") ULTIMA="${r%$'\n'*}"; return 0 ;;
+      "fim 1 0") return 1 ;;
+    esac
+  fi
+  [[ -r /tmp/arbitro.log ]] || return 1
+  while IFS= read -r r || [[ -n "$r" ]]; do [[ "$r" == *[![:space:]]* ]] && ULTIMA="$r"; done < /tmp/arbitro.log
+  [[ -n "$ULTIMA" ]]
+}
+
+# registro: o arquivo que o GNU time gravou, inteiro, em REG (lido pelo próprio bash; vazio se não há)
+registro() { REG=""; [[ -r "$1" ]] && read -r -d '' REG < "$1"; }
+
+# wrong_do_log: honra a última linha do stderr do árbitro SÓ se for um "WRONG …" — a última
+# linha de um árbitro que MORREU é log benigno, e o compare trata qualquer não-WRONG como
+# ACCEPTED (SCORE=<linha>); materializá-la seria AC falso. (Árbitro com a proteção de SIGPIPE
+# imprime o WRONG antes de sair — inclusive sob driver antigo.)
+wrong_do_log() {
+  ultima_linha && [[ "$ULTIMA" == WRONG* ]] || return 1
+  printf '%s\n' "$ULTIMA" > /tmp/out
 }
 
 sai_tl() {
   echo "======== DRIVER: TERM recebido (time limit do jogador)" >&2
   cat /tmp/arbitro.log >&2 2>/dev/null
-  materializa
+  [[ -s /tmp/out ]] || wrong_do_log
   exit 0
 }
 trap sai_tl TERM
 
+# /tmp/moj: a pasta do driver (árbitro, jogador, binfile.sh), montada pelo cage-run.sh. Sem ela, tudo sai do /tmp/dir
+IA=/tmp/dir; [[ -d /tmp/moj ]] && IA=/tmp/moj
 cd /tmp/dir
-source binfile.sh
+source "$IA/binfile.sh"
 
 # dispatch de linguagem pela extensão do binário/fonte (testado: compilados ELF, py, sh,
 # java, kt; melhor esforço: js — ver limitações no tutorial). Os ramos da JVM espelham
@@ -57,13 +90,19 @@ case "$BIN" in
   *.jar)            CMD=(java "${_JVM[@]}" -jar /tmp/dir/"$BIN") ;;
 esac
 
+ARBITRO="$IA/arbitro"
+JOGADOR=(); [[ -x /tmp/moj/jogador ]] && JOGADOR=(/tmp/moj/jogador)
+mkdir -p /tmp/jogador
 mkfifo /tmp/fifo.in /tmp/fifo.out
 cd /tmp/
 
-stdbuf -oL /bin/time --output /tmp/aluno.time -f "%M %U" "${CMD[@]}" < /tmp/fifo.out > /tmp/fifo.in 2>/tmp/aluno.log &
-stdbuf -oL /bin/time --output /tmp/arbitro.time -f "%M %U" /tmp/dir/arbitro /tmp/in > /tmp/fifo.out < /tmp/fifo.in 2> /tmp/arbitro.log &
+stdbuf -oL /bin/time --output /tmp/aluno.time -f "%M %U" "${JOGADOR[@]}" "${CMD[@]}" < /tmp/fifo.out > /tmp/fifo.in 2>/tmp/aluno.log &
+stdbuf -oL /bin/time --output /tmp/arbitro.time -f "%M %U" "$ARBITRO" /tmp/in > /tmp/fifo.out < /tmp/fifo.in 2> /tmp/arbitro.log &
 
 wait
+if (( ${#JOGADOR[@]} )) && [[ "$(cat /tmp/jogador.modo 2>/dev/null)" != namespaces ]]; then
+  echo "DRIVER: AVISO: o jogador rodou no contexto de reserva ($(cat /tmp/jogador.modo 2>/dev/null)): ver check-deps.sh" >&2
+fi
 
 # log do árbitro + stderr do JOGADOR + medidas vão p/ o stderr (aparecem no report). O
 # stderr do jogador é o único diagnóstico de exceção em JVM/Python — não jogar fora.
@@ -72,27 +111,18 @@ if [[ -s /tmp/aluno.log ]]; then
   echo "======== stderr do jogador (últimas 40 linhas)" >&2
   tail -n 40 /tmp/aluno.log >&2 2>/dev/null
 fi
-read -r MEMORIA TEMPO <<< "$(tail -n1 /tmp/aluno.time 2>/dev/null)"
+registro /tmp/aluno.time
+read -r MEMORIA TEMPO <<< "${REG##*$'\n'}"
 echo "Tempo do jogador (segundos de CPU): ${TEMPO:-?}" >&2
 echo "Memória do jogador (KB): ${MEMORIA:-?}" >&2
 
 # --- pós-morte: decidir o veredicto a partir de COMO cada lado terminou -----------------
 # aluno_died: o texto do GNU time é a única fonte (o `wait` sem PID não colhe status)
 aluno_died=0
-grep -Eqi "(non-zero|signal)" /tmp/aluno.time 2>/dev/null && aluno_died=1
+[[ "${REG,,}" =~ non-zero|signal ]] && aluno_died=1
 # número do sinal que matou o árbitro ("Command terminated by signal N"), vazio = sem sinal
-arbsig="$(grep -i 'terminated by signal' /tmp/arbitro.time 2>/dev/null | grep -oE '[0-9]+' | head -1)"
-
-# wrong_do_log: honra a última linha do stderr do árbitro SÓ se for um "WRONG …" — a última
-# linha de um árbitro que MORREU é log benigno, e o compare trata qualquer não-WRONG como
-# ACCEPTED (SCORE=<linha>); materializá-la seria AC falso. (Árbitro com a proteção de SIGPIPE
-# imprime o WRONG antes de sair — inclusive sob driver antigo.)
-wrong_do_log() {
-  local last
-  last="$(grep -v '^[[:space:]]*$' /tmp/arbitro.log 2>/dev/null | tail -n1)"
-  [[ "$last" == WRONG* ]] || return 1
-  printf '%s\n' "$last" > /tmp/out
-}
+registro /tmp/arbitro.time; ARBTIME="$REG"; arbsig=""
+[[ "${ARBTIME,,}" =~ terminated\ by\ signal\ ([0-9]+) ]] && arbsig="${BASH_REMATCH[1]}"
 
 if [[ "$arbsig" == 13 ]]; then
   # SIGPIPE = o JOGADOR fechou o pipe e o árbitro morreu escrevendo a resposta: erro do
@@ -116,7 +146,7 @@ if [[ -n "$arbsig" ]]; then
   exit 0
 fi
 
-if grep -qi "non-zero" /tmp/arbitro.time 2>/dev/null; then
+if [[ "${ARBTIME,,}" == *non-zero* ]]; then
   # árbitro saiu ≠0 (o contrato manda SEMPRE 0). Cobrir o caso Python: pipe quebrado vira
   # BrokenPipeError + exit 1 (SEM sinal) e a última linha do TRACEBACK virava "resultado"
   # (= AC FALSO, pois compare trata não-WRONG como Accepted). Resultado explícito/WRONG
@@ -130,6 +160,13 @@ if grep -qi "non-zero" /tmp/arbitro.time 2>/dev/null; then
     echo "DRIVER: árbitro saiu com exit != 0 sem resultado (vira UE)" >&2
     : > /tmp/out
   fi
+  exit 0
+fi
+
+# terminou bem = o registro inteiro é a linha "<KB> <s>" do formato, sem mais nada
+if [[ ! "$ARBTIME" =~ ^[0-9]+\ [0-9.]+$ ]]; then
+  echo "DRIVER: sem o registro de término do árbitro — resultado invalidado (vira UE)" >&2
+  wrong_do_log || : > /tmp/out
   exit 0
 fi
 

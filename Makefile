@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-binfile test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-interactive-compare test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-binfile test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-interactive-compare test-interactive-contexto test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -46,6 +46,10 @@ check:
 	  echo "SEM +x NO GIT (o juiz/a jaula executa o script direto -> Permission denied):"; echo "$$bad"; \
 	  echo "  conserte: git update-index --chmod=+x <arquivo>"; exit 1; \
 	else echo "bits de execução ok (lang/*, testlib/*, interactive/*)"; fi
+	@grep -q "^$$(sha256sum < interactive/run.sh | cut -d' ' -f1) " interactive/run.sh.versoes \
+	  && echo "interactive/run.sh está em run.sh.versoes" \
+	  || { echo "interactive/run.sh mudou: ponha em cima, em interactive/run.sh.versoes, SEM tirar as outras:"; \
+	       echo "  $$(sha256sum < interactive/run.sh | cut -d' ' -f1)  atual"; exit 1; }
 	@bash check-quoting.sh
 
 ## test-validator — o validador de ENTRADA (testlib/validator-run.sh, install-validator.sh) e a regra do
@@ -109,6 +113,11 @@ test-interactive-testlib:
 ## test-interactive-compare — o compare.sh do interativo lê o resultado como bytes, em qualquer idioma do host
 test-interactive-compare:
 	@bash interactive/test-compare.sh
+
+## test-interactive-contexto — o que o programa do aluno alcança num problema interativo e que driver roda em cada pacote, pelo
+##   build-and-test.sh real na jaula (sem bwrap, pula; usa a CAGE_ROOT do ambiente)
+test-interactive-contexto:
+	@bash interactive/test-contexto.sh
 
 ## test-no-source — o conf e o tl do PACOTE nunca são `source`ados no servidor (kattis/sidecar.sh, export.sh,
 ##                  gen-problem-json.sh): conf/tl envenenados não executam nada e os valores certos saem

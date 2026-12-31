@@ -6,15 +6,18 @@ por stdin/stdout dentro da jaula. **Tutorial de autoria (comece por aqui):
 
 | arquivo | vira no pacote | papel |
 |---|---|---|
-| `run.sh` | `scripts/c/run.sh` (+ symlinks `scripts/<lang> -> c`) — **CÓPIA REAL** (entra na JAULA) | roda árbitro+jogador cruzados por FIFOs (`stdbuf -oL`, `/bin/time` nos dois), materializa o RESULTADO em `/tmp/out`, trata TL (TERM), RTE, SIGPIPE do árbitro (= jogador sumiu ⇒ RTE/WA, nunca UE) e crash real do árbitro (UE). Regressão: `test-driver.sh` (matriz de 13 casos; rodar em dev/container, usa /tmp fixo). Driver ÚNICO — dispatch por extensão do `$BIN` (compilados, `.py`, `.sh`; melhor esforço `.js`/`.class`). |
-| `prep.sh` | `scripts/c/prep.sh` = **STUB** (`prep-stub.sh`; roda no HOST) | materializa `$workdir/arbitro` a partir de `scripts/arbitro.{cpp,cc,py,sh}` (ou `scripts/arbitro` pronto). C++ compila com `-static` (roda dentro do rootfs) e cache em `<pkg>/.arbitro-cache/` (fora do tl-checksum; o FONTE entra no checksum), com `flock` (juiz multi-slot). Usa o `g++` do host ou — o caso normal num juiz — o da rootfs via `bwrap`, **bindando tudo sob `/tmp`** (a rootfs é `/` READ-ONLY: bindar caminho do host lá dentro é `Can't mkdir parents` ⇒ árbitro não compila ⇒ UE). Sourced — nunca `exit`. |
-| `testlib-adapter.sh` | — (o `prep.sh` o copia p/ `$workdir/arbitro` a cada julgamento) | árbitro C++ com `#include "testlib.h"`: o binário vira `$workdir/arbitro.bin` e este script, na JAULA, o chama com os 4 argumentos do `registerInteraction` e traduz o exit code p/ o protocolo (tabela abaixo). Regressão: `test-testlib.sh` (`make test-interactive-testlib`). |
+| `run.sh` | `scripts/c/run.sh` (+ symlinks `scripts/<lang> -> c`) — **CÓPIA REAL**, mas o juiz roda o DAQUI quando a cópia está em `run.sh.versoes` | roda árbitro+jogador cruzados por FIFOs (`stdbuf -oL`, `/bin/time` nos dois), materializa o RESULTADO em `/tmp/out`, trata TL (TERM), RTE, SIGPIPE do árbitro (= jogador sumiu ⇒ RTE/WA, nunca UE) e crash real do árbitro (UE). Regressão: `test-driver.sh` (matriz de 13 casos; rodar em dev/container, usa /tmp fixo). Driver ÚNICO — dispatch por extensão do `$BIN` (compilados, `.py`, `.sh`; melhor esforço `.js`/`.class`). |
+| `prep.sh` | `scripts/c/prep.sh` = **STUB** (`prep-stub.sh`; roda no HOST) | materializa o árbitro (em `$IA_DIR`, que entra na jaula como `/tmp/moj`; ou em `$workdir/arbitro`, se o `run.sh` foi editado ou no smoke) a partir de `scripts/arbitro.{cpp,cc,py,sh}` (ou `scripts/arbitro` pronto). C++ compila com `-static` (roda dentro do rootfs) e cache em `<pkg>/.arbitro-cache/` (fora do tl-checksum; o FONTE entra no checksum), com `flock` (juiz multi-slot). Usa o `g++` do host ou — o caso normal num juiz — o da rootfs via `bwrap`, **bindando tudo sob `/tmp`** (a rootfs é `/` READ-ONLY: bindar caminho do host lá dentro é `Can't mkdir parents` ⇒ árbitro não compila ⇒ UE). Sourced — nunca `exit`. |
+| `jogador.c` | — (o `prep.sh` o compila, no mesmo cache) | abre o contexto do programa do aluno (namespaces) e o executa (seção abaixo). |
+| `run.sh.versoes` | — | sha256 de cada versão do `run.sh`; o `prep.sh` decide por ela se o driver do pacote é o nosso ou foi editado. O `make check` cobra a versão atual. |
+| `testlib-adapter.sh` | — (o `prep.sh` o copia p/ `arbitro` a cada julgamento) | árbitro C++ com `#include "testlib.h"`: o binário vira `arbitro.bin` e este script, na JAULA, o chama com os 4 argumentos do `registerInteraction` e traduz o exit code p/ o protocolo (tabela abaixo). Regressão: `test-testlib.sh` (`make test-interactive-testlib`). |
 | `compare.sh` | `scripts/compare.sh` = **STUB** (`compare-stub.sh`; roda no HOST) | veredicto por teste a partir de `/tmp/out`, lido como bytes (`test-compare.sh`): vazio ou ilegível ⇒ **13**=UE; última linha `WRONG …` ⇒ **6**=WA; senão ⇒ **4**=AC + ecoa `SCORE=<resultado>`. Problema pode substituir por um custom (ex.: razão contra `tests/output`, padrão fcte-delivery). |
 | `summary-score.sh` | `scripts/summary.sh` = **STUB** (`summary-stub.sh`, com `--score`) | ranking: soma os `SCORE` dos testes AC; qualquer WA zera; sobrescreve `FINALRESP` (+`SCORE`/`SCORE_MAX`/`SCORE_KIND=rank`). |
 | `install-interactive.sh` | — | instala tudo: `install-interactive.sh <pkg> <arbitro> [--score] [--langs "…"] [--keep-compare]` + smoke do prep. |
 
 **Regra:** driver que roda **no HOST** vai p/ o pacote como **stub** (aponta p/ o canônico daqui —
-`build-and-test.sh` exporta `MOJTOOLS_DIR`); só o que **entra na JAULA** é **cópia real**. Assim um
+`build-and-test.sh` exporta `MOJTOOLS_DIR`); só o `run.sh`, que **entra na JAULA**, é **cópia real**, e a cópia que o autor
+não editou é trocada pelo canônico no julgamento. Assim um
 bug no driver se conserta em UM lugar, e não em cada pacote já empacotado (foi o que aconteceu com o
 bind do `bwrap`: nasceu replicado em 198 pacotes).
 
@@ -32,6 +35,35 @@ bind do `bwrap`: nasceu replicado em 198 pacotes).
         /tmp/arbitro.log ──(driver materializa)──► /tmp/out ──► compare.sh
 ```
 
+## O contexto do jogador (31/12/2026)
+
+O jogador roda pelo `jogador` (`jogador.c`), que abre namespaces próprios dentro da jaula (usuário, montagem, processos e
+IPC) e chama o programa. A regra vale para ele e para os filhos:
+
+| | o jogador |
+|---|---|
+| a raiz da jaula, `/dev` incluído, e os arquivos dele em `/tmp/dir` | só leitura e execução |
+| `/tmp/jogador` (pasta inicial e `TMPDIR`) e `/dev/shm` | dele: lê e grava |
+| stdin, stdout e stderr | já abertos pelo driver |
+| processos | só os dele. Os filhos que ele deixa terminam antes de o driver ler o resultado |
+| o resto do `/tmp` (teste, árbitro, logs, resultado) e os processos do driver | não existem para ele |
+
+- **O que é do driver não passa pelo diretório da compilação.** O `build-and-test.sh` passa `IA_DIR`; o `prep.sh` materializa lá
+  o árbitro e o `jogador` e devolve em `IA_RUN` o driver a rodar. O `binfile.sh` vai para a mesma pasta, que o `cage-run.sh`
+  monta em `/tmp/moj` (`MOJ_CAGE_ARBITRO`) só para rodar os testes.
+- **Que driver roda:** o daqui, se o `scripts/<lang>/run.sh` do pacote está em `run.sh.versoes`. Mudou o `run.sh`? Troque o
+  hash de cima se a versão ainda não foi publicada; se foi, acrescente o novo e não tire nenhum.
+- **Só vale resultado de árbitro que terminou, lido até o fim.** Sem o registro inteiro do `time` dele, num TERM, ou se a
+  leitura do log não terminou com exit 0, o driver aceita no máximo uma linha `WRONG`. O `compare.sh` dá UE se não consegue
+  ler o resultado.
+- **Reserva:** se a máquina não deixa abrir o namespace, vale o Landlock com as mesmas pastas; sem ele, nada. O driver põe um
+  `AVISO` no `run-trace.log`, e o `check-deps.sh` confere a máquina. Na reserva o jogador ainda vê os outros processos e,
+  abaixo da ABI 6 (kernel < 6.12), pode mandar sinal a eles; quem segura é a regra de cima, que troca o resultado por UE.
+- **Custo:** uns 4 ms por teste (dev).
+
+Regressão: `test-contexto.sh` (`make test-interactive-contexto`), que roda também na reserva com o Landlock 4 (kernel 6.8) e sem
+nada (`-DSEM_NS` e `-DABI_MAX`, no `jogador.c`).
+
 ## Semântica de veredictos (o RESULTADO do árbitro manda)
 
 | situação | veredicto |
@@ -43,12 +75,13 @@ bind do `bwrap`: nasceu replicado em 198 pacotes).
 | árbitro morto por **SIGPIPE** (o jogador fechou o pipe — RE clássico de aluno) | resultado explícito/`WRONG` do árbitro MANDA; senão jogador morto ⇒ **RTE**; jogador saiu 0 ⇒ **WA** sintético "encerrou sem ler a resposta" |
 | árbitro morto por OUTRO sinal | **UE** (resultado invalidado — erro do juiz/setter) |
 | árbitro exit ≠ 0 (contrato manda 0) | `/tmp/out`/última linha `WRONG` valem; senão jogador morto ⇒ **RTE** (fecha o AC falso do `BrokenPipeError` py); senão **UE**. Linha de log NUNCA vira resultado de árbitro anormal (não-`WRONG` ⇒ compare daria AC) |
-| tempo medido > TL | **TLE** (o juiz manda TERM; driver sai 0 com o parcial) |
+| sem o registro de término do árbitro | **UE** (ou WA, se a última linha é `WRONG`) |
+| tempo medido > TL | **TLE** (o juiz manda TERM; driver sai 0) |
 
 ## Árbitro com a testlib (31/12/2026)
 
 O autor escreve só o `#include "testlib.h"` (guia: [`docs/problema-interativo.md`](../docs/problema-interativo.md)). Tudo
-mora no mojtools, fora do pacote: pacote já instalado e a cópia do `run.sh` dele não mudam.
+mora no mojtools, fora do pacote: pacote já instalado não muda.
 
 | testlib | exit | o adaptador entrega ao driver | veredicto |
 |---|---|---|---|

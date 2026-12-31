@@ -15,7 +15,7 @@ em [`correcao-especial.md`](correcao-especial.md).
 ## Componentes
 
 ```
-tests/input/N      dado do ÁRBITRO (mapa, alvo, semente…) — o jogador NUNCA o vê cru
+tests/input/N      dado do ÁRBITRO (mapa, alvo, semente…) — o jogador não o alcança
 tests/output/N     PLACEHOLDER (precisa existir em par com o input; conteúdo livre —
                    um compare custom pode usá-lo, ex.: score de referência)
 scripts/arbitro.*  o árbitro (você escreve — .cpp, .py ou .sh)
@@ -38,6 +38,12 @@ scripts/summary.sh (opcional, --score) veredicto final somando scores — rankin
                   ▼
         ÚLTIMA linha do stderr = RESULTADO
 ```
+
+**Cada um no seu contexto.** O jogador fala com o árbitro só pela conversa. Ele lê os arquivos dele em `/tmp/dir` e o
+sistema, grava só na pasta em que começa (`/tmp/jogador`, que é também o `TMPDIR`) e em `/dev/shm`, e vê só os próprios
+processos, que terminam junto com ele. O teste, o árbitro, o log e o resultado são do driver. Isso vale para todo pacote com o driver do mojtools, inclusive os já publicados: o juiz usa sempre a
+versão atual dele. Se você **editou** o `scripts/c/run.sh`, o pacote roda com o seu e fica fora dessa regra; o
+`run-trace.log` do julgamento avisa. Prefira levar o que é do problema para o árbitro ou para o `compare.sh`.
 
 Regras do árbitro:
 
@@ -319,7 +325,7 @@ para qualquer linguagem: o árbitro só fala depois de cada jogada, então ler a
 - **Árbitro saindo com exit ≠ 0** ou morrendo por sinal ⇒ UE (erro do problema, não WA) — exceto SIGPIPE, que o driver converte em RTE/WA (jogador fechou o pipe); resultado `WRONG` explícito é honrado mesmo com exit ≠ 0. **Árbitro SEM a proteção da regra 5½** ⇒ o aluno que morre no meio ganha veredicto sem motivo (RTE) em vez do WA explicativo.
 - **`tests/output` faltando**: o portão de validação exige input/output em PARES —
   crie placeholders.
-- **Linguagem sem o driver** julga NÃO-interativamente (o jogador leria `/tmp/in` cru) —
+- **Linguagem sem o driver** julga NÃO-interativamente (o jogador recebe o teste como entrada) —
   o instalador cobre todas por default; se usar `--langs`, restrinja as linguagens do
   problema (`problem-langs`) às mesmas.
 - **TL apertado**: o tempo do árbitro entra na medição — `TLMOD[calibrafactor]` generoso

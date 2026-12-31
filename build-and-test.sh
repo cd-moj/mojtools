@@ -331,6 +331,7 @@ CAGEROOTARG=""; [[ -n "$CAGE_ROOT" ]] && CAGEROOTARG="-R $CAGE_ROOT"
 [[ -n "$CAGE_ROOT" ]] && LOG "## CAGE_ROOT=$CAGE_ROOT"
 
 EXTRABINDINGS=
+IA_RUN=""; IA_DIR="$workdirbase/arbitro.d"   # problema interativo: ver interactive/prep.sh (CONTEXTO DO JOGADOR)
 PREPLANGUAGE="$PROBLEMLANGUAGEDIR/prep.sh"
 [[ -x "$PREPLANGUAGE" ]] && . $PREPLANGUAGE $workdir
 [[ ! -e "$PREPLANGUAGE" ]] && [[ -e "$DEFAULTLANGUAGEDIR/prep.sh" ]] &&
@@ -410,6 +411,12 @@ LOG "# Running test files"
 #search for runner script, first in problem second default
 LANGRUN=$PROBLEMLANGUAGEDIR/run.sh
 [[ ! -e "$LANGRUN" ]] && LANGRUN=$DEFAULTLANGUAGEDIR/run.sh
+# interativo com o driver do mojtools: roda o run.sh canônico, com a pasta do árbitro montada à parte (/tmp/moj). Ela não passa
+# pelo $workdir, que é da compilação e do programa do aluno
+if [[ -n "$IA_RUN" ]]; then
+  cp "$workdirbase/binfile.sh" "$IA_DIR/binfile.sh"
+  LANGRUN="$IA_RUN"; export MOJ_CAGE_ARBITRO="$IA_DIR"
+fi
 
 #Search for compare script, first: language specific in problem
 # second: common in problem
