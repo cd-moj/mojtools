@@ -10,6 +10,7 @@ HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"; MT="$(dir
 command -v bwrap >/dev/null && bwrap --ro-bind / / --proc /proc true 2>/dev/null || { echo "PULADO: sem bwrap"; exit 0; }
 W="$(mktemp -d)"; [[ -d "$W" ]] || exit 1
 trap 'chmod -R u+w "${W:?}" 2>/dev/null; rm -rf "${W:?}"' EXIT
+unset LC_ALL; export LANG=C.UTF-8   # o idioma dos juízes: UTF-8 no host e na jaula
 pass=0; fail=0
 ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: [$V]"; ((fail++)); fi; }
 
@@ -23,6 +24,7 @@ import sys, random, time
 alvo, n = map(int, open(sys.argv[1]).read().split())
 print(n, flush=True)
 def log(b): sys.stderr.buffer.write(b + b"\n"); sys.stderr.flush()
+log(b"caso lido")
 for i in range(n):
     l = sys.stdin.buffer.readline().strip()
     if not l: log(b"WRONG saiu antes de acertar"); sys.exit(0)
