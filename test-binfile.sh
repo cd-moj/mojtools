@@ -11,7 +11,7 @@ pass=0; fail=0
 ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: [$V]"; ((fail++)); fi; }
 
 H="$W/mt"; mkdir -p "$H" "$W/pkg/tests/input" "$W/pkg/tests/output" "$W/dir"
-cp "$MT"/{build-and-test,gen-report,lang-canon,score-summary,tl-methods}.sh "$H"/; cp -r "$MT/lang" "$H/lang"
+cp "$MT"/*.sh "$H"/; cp -r "$MT/lang" "$H/lang"
 cat > "$H/cage-run.sh" <<'SH'
 #!/bin/bash
 IN=""; OUT=""; TLOG=""; RW=""; SERR=""; BW=""; D=""
