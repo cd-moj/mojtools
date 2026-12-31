@@ -17,7 +17,7 @@ TARFILE    ?= moj-sysroot-$(TAG).tar.zst
 # .deb proprietário do Dyalog APL (opcional): make sysroot-image APL=/caminho/dyalog.deb
 APL        ?=
 
-.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-binfile test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
+.PHONY: help check test-validator test-sections test-dir-tests test-cage-extras test-cage-core test-cage-scope test-workroot test-html-safe test-confine test-images test-parallel test-score test-final-loop test-missing-output test-binfile test-spim-ascii test-report-outputs test-mle test-fn test-interactive-testlib test-interactive-compare test-no-source test-calib test-calib-lanes test-calib-memo test-tl-methods test-tl-clock test-kattis deps sysroot sysroot-image sysroot-tar sysroot-push
 
 help:
 	@sed -n '1,12p' Makefile
@@ -105,6 +105,10 @@ test-fn:
 ##   rootfs, pula)
 test-interactive-testlib:
 	@bash interactive/test-testlib.sh
+
+## test-interactive-compare — o compare.sh do interativo lê o resultado como bytes, em qualquer idioma do host
+test-interactive-compare:
+	@bash interactive/test-compare.sh
 
 ## test-no-source — o conf e o tl do PACOTE nunca são `source`ados no servidor (kattis/sidecar.sh, export.sh,
 ##                  gen-problem-json.sh): conf/tl envenenados não executam nada e os valores certos saem
