@@ -128,7 +128,9 @@ AC='[[ $RC == 0 && $CMP == 4 ]]'; WA='[[ $RC == 0 && $CMP == 6 ]]'; UE='[[ $RC =
 echo "== prep: compila só com o include =="
 mkpkg local; cp "$W/nativo/scripts/arbitro.cpp" "$W/local/scripts/"; sed -i 's,^// ,,' "$W/local/scripts/arbitro.cpp"
 echo '#error testlib do pacote' > "$W/local/scripts/testlib.h"
-prep jogo & prep fins & prep nativo & prep local & wait   # a testlib leva segundos p/ compilar
+mkpkg chave; cp "$W/fins/scripts/arbitro.cpp" "$W/chave/scripts/"   # testlib.h antigo: a `{` do quit na linha de baixo
+sed '/^NORETURN void InStream::quit(TResult/s/{/\n{/' "$MOJTOOLS_DIR/testlib/testlib.h" > "$W/chave/scripts/testlib.h"
+prep jogo & prep fins & prep nativo & prep local & prep chave & wait   # a testlib leva segundos p/ compilar
 ck "interactor do Polygon (BOM, CRLF)"  '[[ -x $W/jogo.dir/arbitro && -x $W/jogo.dir/arbitro.bin ]] || { cat "$W/jogo.err"; false; }'
 ck "include com <> e assert sem cassert" '[[ -x $W/fins.dir/arbitro && -x $W/fins.dir/arbitro.bin ]] || { cat "$W/fins.err"; false; }'
 ck "scripts/testlib.h do pacote tem precedência" 'grep -q "testlib do pacote" "$W/local.err" && [[ ! -e $W/local.dir/arbitro ]]'
@@ -160,6 +162,7 @@ run_case fins conta pl-dois.sh;     ck "terminou com 0 -> AC"                   
 run_case fins conta pl-aborta.sh;   ck "SIGABRT sem escrever nada -> RTE, não AC"     "$RTE"
 run_case fins conta pl-morre.sh;    ck "exit 7 depois de escrever -> RTE, não AC"     "$RTE"
 run_case fins conta pl-segv.sh;     ck "SIGSEGV depois de escrever -> RTE, não AC"    "$RTE"
+run_case chave conta pl-morre.sh;   ck "testlib do pacote com a { embaixo: exit 7 -> RTE" "$RTE"' && [[ ! -s $W/chave.err ]]'
 run_case fins linha pl-le.sh;       ck "readLine: saiu com 0 -> WA"                   "$WA"' && out_is "WRONG esperava sim"'
 run_case fins linha pl-morre-ja.sh; ck "readLine: exit 7 -> RTE"                      "$RTE"
 run_case fins linha pl-aborta.sh;   ck "readLine: SIGABRT -> RTE"                     "$RTE"
@@ -195,7 +198,7 @@ mkdir -p "$W/local/docs"; cp "$W/semwa.cpp" "$W/local/scripts/arbitro.cpp"; prin
 ( cd "$MOJTOOLS_DIR" && MOJ_WORKROOT="$W" RUNDIR="$W/run" bash validate-problem.sh "$W/local" x#y ) > "$W/val" 2>&1
 ck "o validate-problem avisa o mesmo, sem reprovar por isso" 'grep -rqs "arbitro-tout-sem-reprovar" "$W/val" "$W/run" || { tail -5 "$W/val"; false; }'
 if [[ -n "${CAGE_ROOT:-}" ]] && builtin command -v g++ >/dev/null; then
-  rm -rf "$W/nativo/.arbitro-cache"; ( unset -f command; prep nativo )
+  mv "$W/nativo/.arbitro-cache" "$W/cache-antigo"; ( unset -f command; export LC_ALL=en_US.UTF-8 LANGUAGE=pt_BR; prep nativo )
   ck "g++ do host sem libs estáticas: compila com o da rootfs" '[[ -x $W/nativo.dir/arbitro ]] || { cat "$W/nativo.err"; false; }'
 fi
 bash "$HERE/install-interactive.sh" "$W/fins" "$W/fins/scripts/arbitro.cpp" > "$W/inst" 2>&1

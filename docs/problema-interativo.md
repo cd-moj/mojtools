@@ -208,6 +208,9 @@ moj interactive <pacote> interactor.cpp      # vira scripts/arbitro.cpp
 | `quitp(…)` / `_pc(…)` | **UE**: ponto parcial por teste não existe no MOJ |
 | terminou sem `quitf` | vale o protocolo do MOJ (a última linha do stderr) |
 
+Leia o jogador sempre por `ouf`. Quem lê com `cin` depois de `ios::sync_with_stdio(false)` tira do MOJ a marca de fim da
+entrada, e um jogador que morre pode receber o `quitf(_ok, …)` do árbitro.
+
 **Três diferenças para o Polygon.** O `moj interactive` e a validação do pacote avisam das duas primeiras:
 
 - **Não há checker depois do árbitro.** O que ele escreve em `tout` é descartado. No Polygon é comum o interactor terminar
