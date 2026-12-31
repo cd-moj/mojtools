@@ -14,7 +14,7 @@ pass=0; fail=0
 ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: ${DBG:0:300}"; ((fail++)); fi; }
 
 H="$W/mt"; mkdir -p "$H"
-cp "$MT"/build-and-test.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$MT"/tl-methods.sh "$H"/
+cp "$MT"/build-and-test.sh "$MT"/compare-cage.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$MT"/tl-methods.sh "$H"/
 cp -r "$MT"/lang "$H"/lang
 cat > "$H/cage-run.sh" <<'EOF'
 #!/bin/bash

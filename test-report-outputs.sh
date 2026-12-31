@@ -12,13 +12,14 @@ pass=0; fail=0
 ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: ${DBG:0:300}"; ((fail++)); fi; }
 
 H="$W/mt"; mkdir -p "$H/testlib"
-cp "$MT"/build-and-test.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$MT"/tl-methods.sh "$H"/
+cp "$MT"/build-and-test.sh "$MT"/compare-cage.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$MT"/tl-methods.sh "$H"/
 cp -r "$MT"/lang "$H"/lang
 cp -r "$MT"/interactive "$H"/interactive
 cp "$MT"/testlib/install-checker.sh "$MT"/testlib/compare-stub.sh "$H"/testlib/   # o smoke do instalador usa a bridge falsa
 # a bridge FALSA: a mensagem começa com "- " (o difffmt a pintaria como linha de diff)
 cat > "$H/testlib/checker-bridge.sh" <<'EOF'
 #!/bin/bash
+[[ "$1" == --build ]] && { echo "$0"; exit 0; }   # a compare-cage.sh pede o binário antes dos testes
 shift 2   # --pkg <dir>
 if cmp -s "$1" "$2"; then echo "ok answer is correct"; exit 4; fi
 printf -- "- wrong answer: esperado '%s', lido '%s'\n" "$(head -c 20 "$2")" "$(head -c 20 "$1")"; exit 6

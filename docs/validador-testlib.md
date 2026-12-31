@@ -92,7 +92,7 @@ O resultado aparece:
   (`cdmoj/server/api/v1/lib/calib-expect.sh`).
 - Compila como o checker (`testlib/checker-bridge.sh`): `g++` do host ou, sem ele, o `g++` da rootfs em
   `bwrap`, estático. Cache em `<pkg>/.validator-cache/` (fora de `scripts/`, fora do git).
-- Roda no HOST do juiz, como o checker e o `compare.sh`, com timeout de 5 s por entrada
+- Roda no HOST do juiz (o checker e o `compare.sh` rodam na jaula do comparador), com timeout de 5 s por entrada
   (`VALIDATOR_TL`), 4 GB de endereço e orçamento total de 60 s (`VALIDATOR_BUDGET`).
 - `validate-problem.sh` avisa (sem reprovar) quando `scripts/validator.cpp` não chama
   `registerValidation`.

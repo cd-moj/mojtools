@@ -449,6 +449,11 @@ if [[ ! -e "$LANGCOMPARE" ]]; then
   exit 3
 fi
 
+# O COMPARADOR É CÓDIGO DO AUTOR: roda na jaula dele, montada uma vez aqui (com o checker já compilado) e aberta a cada
+# teste. COMPAREDIRECT só vem preenchido quando o arquivo é um dos nossos. Falha ao montar = UE nos testes.
+COMPAREJAIL="$workdirbase/.compare-jail"
+COMPAREDIRECT="$(MOJ_COMPARE_BINDS="$EXTRABINDINGS" bash "$SELFDIR/compare-cage.sh" prepare "$LANGCOMPARE" "$PROBLEMTEMPLATEDIR" "$COMPAREJAIL" 2>> "$workdirbase/compare-jail.err")"
+
 declare -A TL TLKATTIS
 # TL por host: usa tl.<hostname> se existir (calibração específica da máquina,
 # calibrada neste host), senão o tl padrão do pacote. MOJ_TLFILE (env) VENCE os dois:
@@ -709,7 +714,12 @@ _verdict_for() {
         _exp="$workdirbase/.expected-empty"; : > "$_exp"
         LOG "AVISO: sem tests/output/$FILE — comparando com a saída esperada VAZIA"
       fi
-      $LANGCOMPARE $workdirbase/$FILE-team_output "$_exp" $INPUT &> "$cmpf"
+      # o comparador do pacote roda na jaula dele (compare-cage.sh); o nosso, direto, no mesmo locale de lá
+      if [[ -n "$COMPAREDIRECT" ]]; then
+        LC_ALL=C.UTF-8 "$COMPAREDIRECT" $workdirbase/$FILE-team_output "$_exp" $INPUT &> "$cmpf"
+      else
+        CAGE_CPUS="${CAGE_CPUS:-}" bash "$SELFDIR/compare-cage.sh" run "$COMPAREJAIL" $workdirbase/$FILE-team_output "$_exp" $INPUT &> "$cmpf"
+      fi
       _CMP=$?
     fi
     if (( _CMP == 4 )); then _V=AC

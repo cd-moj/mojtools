@@ -134,6 +134,11 @@ cópia dela nem do `testlib.h`) e compila o checker no juiz sob demanda (cache f
 (`mojtools/testlib/testlib.h`), mapeando os exit codes: `_ok`⇒Accepted; `_wa`/`_pe`/eof⇒Wrong
 Answer (o `_pe` da testlib é "formato inválido" = resposta errada — NÃO é o `AC,PE` do MOJ);
 `_fail`/`quitp`⇒erro de juiz.
+
+Todo `compare.sh` de pacote, com ou sem testlib, roda numa **jaula própria**: enxerga os programas da
+rootfs (`awk` é o gawk; há `bc`, `jq`, `python3`), as camadas extras do juiz (`~/rootfs-extras`), o pacote
+e os três arquivos, somente leitura; não tem rede; tem 60 s, 2 GB e 512 processos por teste. O diretório de trabalho e o `/tmp` aceitam rascunho.
+Passar de um limite é erro de juiz (UE). Detalhes: `compare-cage.sh` no `README.md`.
 **Nunca commite o binário do checker** (o padrão antigo de ELF de 2.7MB em
 `scripts/compare.sh` está deprecado — o `validate-problem` avisa). Guia completo de
 autoria com receitas: **[`checker-testlib.md`](checker-testlib.md)**; detalhes técnicos:

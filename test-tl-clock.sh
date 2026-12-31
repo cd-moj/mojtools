@@ -48,7 +48,7 @@ exit "$rc"'
 mkh(){  # mkh <dir> <build-and-test.sh de origem>
   mkdir -p "$1"
   cp "$2" "$1/build-and-test.sh"
-  cp "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$MT"/tl-methods.sh "$1"/ 2>/dev/null
+  cp "$MT"/compare-cage.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$MT"/tl-methods.sh "$1"/ 2>/dev/null
   cp -r "$MT"/lang "$1"/lang
   printf '%s\n' "$FAKE" > "$1/cage-run.sh"; chmod +x "$1/cage-run.sh"
 }

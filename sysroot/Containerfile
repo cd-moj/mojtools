@@ -67,6 +67,14 @@ RUN set -eux; \
       /usr/local/bin/kotlinc -version 2>&1 | head -1; \
     else echo "WARN: download do kotlin-compiler falhou; rootfs SEM Kotlin"; fi
 
+# FERRAMENTAS DO COMPARADOR (compare-cage.sh; 31/12/2026): o compare.sh dos pacotes roda dentro da rootfs e usa awk, bc e
+# jq — aqui dentro, para o veredicto não depender do que cada juiz tem instalado. O `awk` do comparador é o gawk (a
+# compare-cage.sh o põe no lugar); o do ALUNO segue o mawk, com que as soluções em shell foram calibradas: por isso o
+# alternatives fica preso nele (instalar o gawk trocaria o padrão).
+RUN set -eux; apt-get install -y --no-install-recommends gawk bc jq; \
+    update-alternatives --set awk /usr/bin/mawk; \
+    [ "$(readlink -f /usr/bin/awk)" = /usr/bin/mawk ]
+
 # Ajustes finais: PyPy3 como python3 padrão do juiz (precede /usr/bin no PATH; mantém o CPython
 # do sistema em /usr/bin/python3 p/ o apt). Symlinks que os run.sh esperam (prolog, gccgo).
 RUN set -eux; \

@@ -82,12 +82,21 @@ if [[ -n "$noexec" ]]; then
   report "  conserte no REPO: git update-index --chmod=+x <arquivo>   (chmod local some no próximo clone)"
 else report "  OK."; fi
 
-# Toolchain do CHECKER/ÁRBITRO — dep DURA, e não é a mesma coisa que "ter g++ p/ C++": o
-# comparador testlib e o árbitro dos interativos são compilados e rodam NO HOST (fora da
-# jaula). Serve o g++ do host OU o da rootfs via bwrap (o caso normal: juiz sem compilador no
-# host). Sem nenhum dos dois, TODO problema com checker/interativo dá UE em todo teste — e
+# Ferramentas do COMPARADOR na rootfs (compare-cage.sh, RAIZ_TEM). Sem elas o compare.sh dos pacotes roda com os programas
+# do HOST: funciona, mas o resultado passa a depender do que este juiz tem instalado. Aviso, não dep dura.
+if [[ -n "$ROOTFS" ]]; then
+  report "== ferramentas do comparador (rootfs) =="
+  falta=""; for c in gawk mawk bc jq g++; do _rootfs_exec "/usr/bin/$c" || { falta+=" $c"; ((miss_soft++)); }; done
+  if [[ -n "$falta" ]]; then
+    report "  FALTA na rootfs:$falta => o comparador dos pacotes usa os programas do host (refaça a rootfs: make sysroot)"
+  else report "  OK."; fi
+fi
+
+# Toolchain do CHECKER/ÁRBITRO — dep DURA, e não é a mesma coisa que "ter g++ p/ C++": o comparador testlib e o árbitro
+# dos interativos são compilados no juiz, antes dos testes, e rodam na jaula. Serve o g++ da rootfs (o caso normal: juiz
+# sem compilador no host) OU o do host. Sem nenhum dos dois, TODO problema com checker/interativo dá UE em todo teste — e
 # antes disto o doctor saía 0 assim mesmo (o g++ contava só como "linguagem ausente").
-report "== toolchain do checker/árbitro (compila NO HOST, fora da jaula) =="
+report "== toolchain do checker/árbitro =="
 if _have_host g++; then
   report "  OK (g++ do host)."
 elif [[ -n "$ROOTFS" && -x "$ROOTFS/usr/bin/g++" ]] && _have_host bwrap; then
