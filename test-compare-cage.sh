@@ -6,7 +6,7 @@
 # leitura; não tem rede nem o ambiente do juiz; passar de um teto, ou não sair com 4/5/6, é UE.
 set -u
 MT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-command -v bwrap >/dev/null && bwrap --ro-bind /usr /usr --ro-bind /lib64 /lib64 --unshare-all /usr/bin/true 2>/dev/null \
+command -v bwrap >/dev/null && bwrap --ro-bind / / --unshare-all true 2>/dev/null \
   || { echo "PULADO: sem bwrap que funcione aqui"; exit 0; }
 W="$(mktemp -d)"; X="$(mktemp -d "$HOME/.moj-compare-extra.XXXXXX")"; trap 'rm -rf "$W" "$X"' EXIT
 pass=0; fail=0
@@ -133,6 +133,7 @@ prep; cmpr; ck "validador que se constrói (build) = AC" '[[ $RC == 4 ]]'; ck "�
 echo 1 > "$W/t1-team_output"; cmpr; ck "…e WA" '[[ $RC == 6 ]]'
 
 echo "== julgamento de ponta a ponta (build-and-test.sh) =="
+export MOJ_ROOTFS_EXTRAS=/nao/existe   # a camada extra se monta por uma função do cage-run.sh, que aqui é falso
 H="$W/mt"; mkdir -p "$H"; cp "$MT"/build-and-test.sh "$MT"/compare-cage.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$MT"/tl-methods.sh "$H"/
 cp -r "$MT"/lang "$MT"/interactive "$H"/
 cat > "$H/cage-run.sh" <<'EOF'

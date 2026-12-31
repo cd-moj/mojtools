@@ -12,6 +12,7 @@ pass=0; fail=0
 ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: ${DBG:0:300}"; ((fail++)); fi; }
 
 H="$W/mt"; mkdir -p "$H/testlib"
+export MOJ_ROOTFS_EXTRAS=/nao/existe   # a camada extra se monta por uma função do cage-run.sh, que aqui é falso
 cp "$MT"/build-and-test.sh "$MT"/compare-cage.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$MT"/tl-methods.sh "$H"/
 cp -r "$MT"/lang "$H"/lang
 cp -r "$MT"/interactive "$H"/interactive
