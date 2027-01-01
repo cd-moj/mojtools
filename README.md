@@ -581,7 +581,7 @@ ambiente — e o ambiente **vence** o conf e o `nproc`:
 |---|---|
 | `MOJ_TEST_CPUS=k` | CPUs por teste que este julgamento ganhou (normalmente = `CPUNEEDED`) |
 | `MOJ_PARALLEL=P` | testes ao mesmo tempo (P workers). O calibreitor exporta `1` |
-| `MOJ_CPU_GROUPS="0,1\|2,3\|…"` | P grupos de k CPUs; o worker g pina a jaula no grupo g (`cage-run -C`) |
+| `MOJ_CPU_GROUPS="0,1\|2,3\|…"` | P grupos de k CPUs; o worker g fica inteiro no grupo g: a jaula da solução (`cage-run -C`), o comparador e os auxiliares |
 | `MOJ_RELEASE_FILE=<arq>` | o worker que fica sem teste anota o índice do grupo aqui (append-only); o agente devolve esses slots antes do fim do job. Antes do **rerun serial de TLE** todos os grupos ≥ 1 são liberados e o harness se re-pina no grupo 0 |
 
 Sem essas variáveis (rodando à mão, `moj test --run`, agente antigo): `P = min(nproc/k,

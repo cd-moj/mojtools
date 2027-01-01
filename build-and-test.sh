@@ -460,7 +460,7 @@ fi
 # O COMPARADOR É CÓDIGO DO AUTOR: roda na jaula dele, montada uma vez aqui (com o checker já compilado) e aberta a cada
 # teste. COMPAREDIRECT só vem preenchido quando o arquivo é um dos nossos. Falha ao montar = UE nos testes.
 COMPAREJAIL="$workdirbase/.compare-jail"
-COMPAREDIRECT="$(MOJ_COMPARE_BINDS="$EXTRABINDINGS" bash "$SELFDIR/compare-cage.sh" prepare "$LANGCOMPARE" "$PROBLEMTEMPLATEDIR" "$COMPAREJAIL" 2>> "$workdirbase/compare-jail.err")"
+COMPAREDIRECT="$(MOJ_COMPARE_DONO=$$ MOJ_COMPARE_BINDS="$EXTRABINDINGS" bash "$SELFDIR/compare-cage.sh" prepare "$LANGCOMPARE" "$PROBLEMTEMPLATEDIR" "$COMPAREJAIL" 2>> "$workdirbase/compare-jail.err")"
 
 declare -A TL TLKATTIS
 # TL por host: usa tl.<hostname> se existir (calibração específica da máquina,
@@ -807,6 +807,9 @@ _release_group() {  # anota em MOJ_RELEASE_FILE que o grupo $1 acabou (append-on
 _test_worker() {  # $1 = índice do grupo (0..P-1)
   local g="$1" i=0 n=${#TESTS[@]} RET
   local CAGE_CPUS="${CPU_GROUPS[$g]:-}"   # run-testinput (escopo dinâmico) passa -C ao cage
+  # o worker INTEIRO fica nas CPUs do grupo dele: o comparador (o do pacote, na jaula, ou o nosso, direto) e os auxiliares
+  # herdam, e nada deste teste roda na CPU em que outro teste está sendo medido
+  [[ -n "$CAGE_CPUS" ]] && taskset -pc "$CAGE_CPUS" "$BASHPID" >/dev/null 2>&1
   while (( i < n )); do
     [[ -e "$workdirbase/.stop" ]] && break
     [[ -d "/proc/$BAT_PID" ]] || exit 0     # o harness morreu: worker órfão não roda mais nada

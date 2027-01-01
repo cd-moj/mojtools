@@ -19,7 +19,8 @@
 # daria outro veredicto. O juiz não entra na conta. Rootfs antiga, sem essas ferramentas (RAIZ_TEM), ou CAGE_ROOT vazio:
 # valem os programas do host, e o check-deps.sh acusa.
 # Ambiente: CAGE_ROOT (a rootfs), MOJ_ROOTFS_EXTRAS (as camadas extras do juiz, padrão ~/rootfs-extras),
-#   MOJ_COMPARE_BINDS (o EXTRABINDINGS do prep.sh: "-b <dir> …"), CAGE_CPUS (pin), MOJ_COMPARE_TL (s, padrão 60, teto 300), MOJ_COMPARE_MEMMB (padrão 2048, teto 8192).
+#   MOJ_COMPARE_BINDS (o EXTRABINDINGS do prep.sh: "-b <dir> …"), CAGE_CPUS (pin: as CPUs do teste, as mesmas da jaula da
+#   solução), MOJ_COMPARE_DONO (pid do julgamento: o escopo do systemd dura enquanto ele viver), MOJ_COMPARE_TL (s, padrão 60, teto 300), MOJ_COMPARE_MEMMB (padrão 2048, teto 8192).
 set -u
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
 
@@ -42,6 +43,33 @@ _raiz(){ # imprime a rootfs, se ela serve ao comparador
   local r="${CAGE_ROOT:-}" b; [[ -n "$r" && -d "$r" ]] || return 0
   for b in "${RAIZ_TEM[@]}"; do [[ -x "$r/usr/bin/$b" ]] || return 0; done
   printf '%s\n' "$r"; }
+
+# UM ESCOPO DO SYSTEMD POR JULGAMENTO, e dentro dele um grupo (cgroup v2) por comparação, com os mesmos tetos. Quem abre
+# escopo é o gerenciador do usuário, um processo só: com os 27 slots ocupados, um escopo por teste esperava 0,3 s na fila e
+# gastava quase uma CPU inteira, tirada de quem estivesse julgando nela. O grupo se cria direto no kernel.
+# _grupo <caminho> <MB>: cria o grupo com os tetos (o que passa da memória morre inteiro)
+_grupo(){ mkdir "$1" 2>/dev/null && echo $(($2*1024*1024)) > "$1/memory.max" && echo "$TASKS" > "$1/pids.max" \
+  && { [[ ! -e "$1/memory.swap.max" ]] || echo 0 > "$1/memory.swap.max"; } && echo 1 > "$1/memory.oom.group"; } 2>/dev/null
+# _desfaz <caminho>: mata o que sobrou no grupo e o remove
+_desfaz(){ local k; echo 1 > "$1/cgroup.kill"; for ((k=0; k<100; k++)); do rmdir "$1" && return 0; [[ -d "$1" ]] || return 0; sleep .01; done; } 2>/dev/null
+# _abre_escopo <dir> <systemd-run …>: abre o escopo do julgamento e grava o caminho dele em <dir>/grupo. Falha (sem
+# MOJ_COMPARE_DONO, cgroup v1, chamador que não pode mudar de grupo) = um escopo por comparação.
+_abre_escopo(){
+  local j="$1" dono="${MOJ_COMPARE_DONO:-}" pid g k; shift
+  [[ "$dono" =~ ^[1-9][0-9]*$ ]] && kill -0 "$dono" 2>/dev/null || return 1
+  rm -f "$j/grupo"
+  "$@" -p Delegate=yes -p MemorySwapMax=0 -p TasksMax=infinity -- /bin/bash -c '
+    g="/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)"; [[ -e "$g/cgroup.procs" ]] || exit 1
+    mkdir "$g/guarda" && echo $$ > "$g/guarda/cgroup.procs" && echo "+memory +pids" > "$g/cgroup.subtree_control" || exit 1
+    printf "%s" "$g" > "$1.tmp" && mv "$1.tmp" "$1" || exit 1
+    exec tail --pid="$2" -f /dev/null' guarda "$j/grupo" "$dono" < /dev/null > /dev/null 2>&1 &
+  pid=$!
+  for ((k=0; k<1000; k++)); do [[ -s "$j/grupo" ]] && break; kill -0 "$pid" 2>/dev/null || break; sleep .01; done
+  # a prova: um processo daqui entra mesmo num grupo de lá?
+  if g="$(cat "$j/grupo" 2>/dev/null)" && [[ -n "$g" ]] && _grupo "$g/prova" "$MEM" && /bin/bash -c "$ENTRA" "$g/prova" true 2>/dev/null; then _desfaz "$g/prova"; return 0; fi
+  kill "$pid" 2>/dev/null; rm -f "$j/grupo"; return 1; }
+# entra no grupo e vira o comando; sem conseguir entrar, não roda nada sem teto
+ENTRA='echo $$ > "$0/cgroup.procs" || exit 125; exec "$@"'
 
 preparar(){
   local cmp="$1" pkg="$2" j="$3" d bin k root a b c
@@ -108,21 +136,21 @@ preparar(){
   [[ -f "$pkg/output_validator/build" ]] \
     && A+=(--ro-bind "$pkg/output_validator" /tmp/ov --size $((256*1024*1024)) --tmpfs /tmp/pkg/output_validator)
 
-  # memória e processos: um escopo do systemd por comparação (cgroup v2), como o cage-run.sh. Sem user manager valem os
-  # rlimits por processo e o tamanho dos tmpfs.
-  local -a S=(systemd-run --user --scope --quiet --expand-environment=no -p MemoryMax="${MEM}M" -p MemorySwapMax=0 -p TasksMax="$TASKS")
+  # memória e processos: um grupo por comparação, no escopo deste julgamento (_abre_escopo). Não deu: um escopo por
+  # comparação, como o cage-run.sh. Sem user manager valem os rlimits por processo e o tamanho dos tmpfs.
+  local -a S=(systemd-run --user --scope --quiet --expand-environment=no) T=(-p MemoryMax="${MEM}M" -p MemorySwapMax=0 -p TasksMax="$TASKS")
   if command -v systemd-run >/dev/null 2>&1; then
-    if "${S[@]}" true 2>/dev/null; then P=("${S[@]}" --)
-    else unset 'S[4]'; S=("${S[@]}"); "${S[@]}" true 2>/dev/null && P=("${S[@]}" --); fi
+    if _abre_escopo "$j" "${S[@]}" || "${S[@]}" "${T[@]}" true 2>/dev/null; then P=("${S[@]}" "${T[@]}" --)
+    else unset 'S[4]'; if _abre_escopo "$j" "${S[@]}" || "${S[@]}" "${T[@]}" true 2>/dev/null; then P=("${S[@]}" "${T[@]}" --); fi; fi
   fi
   if (( ${#P[@]} == 0 )); then
     echo "compare-cage: sem user manager p/ cgroup v2; memória do comparador limitada por processo" >&2
     command -v prlimit >/dev/null 2>&1 && P=(prlimit --as=$((MEM*1024*1024)) --)
   fi
   # sem tratador de core dump (ver o RLIMIT_CORE do cage-run.sh)
-  prlimit --core=1:1 true >/dev/null 2>&1 && P=(prlimit --core=1:1 -- "${P[@]}")
+  prlimit --core=1:1 true >/dev/null 2>&1 && printf '%s\0' prlimit --core=1:1 -- > "$j/core" || : > "$j/core"
 
-  printf '%s\0' "$cmp" "$pkg" > "$j/alvo"
+  printf '%s\0' "$cmp" "$pkg" > "$j/alvo"; echo "$MEM" > "$j/mem"   # os tetos são os de agora, não os da hora do teste
   if (( ${#P[@]} )); then printf '%s\0' "${P[@]}" > "$j/prefixo"; else : > "$j/prefixo"; fi
   printf '%s\0' "${A[@]}" > "$j/args.tmp" && mv -f "$j/args.tmp" "$j/args"   # por último: sem ele, `run` é UE
 }
@@ -140,17 +168,25 @@ rodar(){
   if [[ -f "$j/travadas" ]] && (( $(wc -c < "$j/travadas") >= TRAVADAS )); then
     echo "O comparador do problema estourou o tempo $TRAVADAS vezes neste julgamento; este teste não foi comparado."; return 7
   fi
-  local -a A P alvo B=() V=()
-  mapfile -d '' -t A < "$j/args"; mapfile -d '' -t P < "$j/prefixo"; mapfile -d '' -t alvo < "$j/alvo"
+  local -a A P N alvo B=() V=()
+  mapfile -d '' -t A < "$j/args"; mapfile -d '' -t P < "$j/prefixo"; mapfile -d '' -t N < "$j/core"; mapfile -d '' -t alvo < "$j/alvo"
   local pkg="${alvo[1]}"
   for f in "$@"; do
     if [[ "$f" == "$pkg"/* ]]; then V+=("/tmp/pkg/${f#"$pkg"/}")
     else n="/tmp/cmp/${f##*/}"; B+=(--ro-bind "$f" "$n"); V+=("$n"); fi
   done
+  # o grupo desta comparação, no escopo do julgamento; sem ele, o prefixo (um escopo só para ela)
+  local g=""
+  if [[ -s "$j/grupo" ]]; then
+    g="$(<"$j/grupo")/c.$BASHPID"
+    if _grupo "$g" "$(<"$j/mem")"; then P=(/bin/bash -c "$ENTRA" "$g"); else _desfaz "$g"; g=""; fi
+  fi
+  P=("${N[@]}" "${P[@]}")
+  # na MESMA CPU da jaula da solução: o comparador nunca ocupa a de outro teste
   if [[ "${CAGE_CPUS:-}" =~ ^[0-9]+([,-][0-9]+)*$ ]] && command -v taskset >/dev/null 2>&1; then P=(taskset -c "$CAGE_CPUS" "${P[@]}"); fi
   timeout -k 2 "$TL" "${P[@]}" bwrap "${A[@]}" "${B[@]}" -- /bin/bash -c "$DENTRO" compare \
       "/tmp/pkg/${alvo[0]#"$pkg"/}" "${V[@]}" < /dev/null 2>&1 | { head -c "$LOGMAX"; cat > /dev/null; }
-  rc=${PIPESTATUS[0]}
+  rc=${PIPESTATUS[0]}; [[ -n "$g" ]] && _desfaz "$g"
   case "$rc" in
     104|105|106) return $((rc-100)) ;;
     124) printf x >> "$j/travadas"; echo "O comparador do problema passou de ${TL}s neste teste."; return 7 ;;

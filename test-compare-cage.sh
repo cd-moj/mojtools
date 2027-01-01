@@ -14,7 +14,7 @@ ck(){ if eval "$2"; then ((pass++)); echo "  ok: $1"; else ((fail++)); echo "  F
 novo(){ # <nome> — pacote com um teste; o corpo do compare.sh vem no stdin
   P="$W/$1"; mkdir -p "$P/scripts" "$P/tests/input" "$P/tests/output"; echo 3 > "$P/tests/input/t1"; echo 7 > "$P/tests/output/t1"
   { echo '#!/bin/bash'; cat; } > "$P/scripts/compare.sh"; chmod +x "$P/scripts/compare.sh"; }
-prep(){ J="$P.jaula"; DIRETO="$(bash "$MT/compare-cage.sh" prepare "$P/scripts/compare.sh" "$P" "$J" 2> "$W/prep.err")"; }
+prep(){ J="$P.jaula"; rm -rf "$J"; DIRETO="$(bash "$MT/compare-cage.sh" prepare "$P/scripts/compare.sh" "$P" "$J" 2> "$W/prep.err")"; }
 cmpr(){ bash "$MT/compare-cage.sh" run "$J" "$W/t1-team_output" "$P/tests/output/t1" "$P/tests/input/t1" > "$W/log" 2>&1; RC=$?; }
 echo 7 > "$W/t1-team_output"; echo SEGREDO-DO-JUIZ > "$W/token"
 export MOJ_COMPARE_TL=10 TMPDIR="$W"   # os diretórios de trabalho do julgamento saem com o resto
@@ -72,7 +72,7 @@ ck "bc e jq à mão" 'grep -q "bc=1180591620717411303424 jq=3" "$W/log"'
 ( mkdir -p "$W/raiz-velha/usr/bin"; export CAGE_ROOT="$W/raiz-velha"; prep; cmpr; (( RC == 4 )) ); RC=$?
 ck "rootfs sem as ferramentas: valem as do host, sem UE" '[[ $RC == 0 ]]'
 
-echo "== tetos =="
+tetos(){   # nos dois modos: um grupo por comparação no escopo do julgamento (MOJ_COMPARE_DONO), e um escopo por comparação
 novo laco <<<'while :; do :; done'; export MOJ_COMPARE_TL=1; prep; a=$SECONDS; cmpr
 ck "laço infinito para no teto e é UE, com o motivo no log" '[[ $RC == 7 ]] && (( SECONDS - a <= 5 )) && grep -q "passou de 1s" "$W/log"'
 cmpr; cmpr; a=$EPOCHREALTIME; cmpr; b=$EPOCHREALTIME
@@ -98,6 +98,22 @@ except OSError: pass
 print("filhos",n); sys.stdout.flush(); os._exit(4 if n<=512 else 6)'
 EOF
   prep; cmpr; ck "número de processos limitado (até 512)" '[[ $RC == 4 ]]'
+fi; }
+echo "== tetos (um escopo por comparação) =="; unset MOJ_COMPARE_DONO; tetos
+echo "== um escopo por julgamento, um grupo por comparação =="
+sleep 300 & DONO=$!; export MOJ_COMPARE_DONO=$DONO
+novo conta <<<'sleep 0.3; exit 4'; prep
+if [[ ! -s "$J/grupo" ]]; then echo "  (este ambiente não deixa mudar de cgroup: só o modo de um escopo por comparação vale aqui)"; kill $DONO; unset MOJ_COMPARE_DONO
+else
+  G="$(<"$J/grupo")"; mkdir "$W/bin"; printf '#!/bin/bash\necho x >> "%s"\nexec "%s" "$@"\n' "$W/escopos" "$(command -v systemd-run)" > "$W/bin/systemd-run"; chmod +x "$W/bin/systemd-run"
+  PATH="$W/bin:$PATH" cmpr; r1=$RC; PATH="$W/bin:$PATH" cmpr; ck "comparar não abre escopo novo" '[[ $r1$RC == 44 && ! -e "$W/escopos" ]]'
+  (cmpr) & sleep 0.15; D="$(ls -d "$G"/c.* 2>/dev/null)"; L="$(cat "$D/memory.max" "$D/memory.swap.max" "$D/pids.max" 2>/dev/null | tr '\n' ' ')"; n="$(wc -l < "$D/cgroup.procs" 2>/dev/null)"; wait $!
+  ck "o comparador roda no grupo dele, com os tetos de memória, swap e processos" '[[ "$L" == "2147483648 0 512 " && "${n:-0}" -ge 1 ]]'
+  ck "o grupo some quando a comparação acaba" '[[ -z "$(ls -d "$G"/c.* 2>/dev/null)" ]]'
+  tetos
+  kill $DONO; wait $DONO 2>/dev/null; unset MOJ_COMPARE_DONO; for ((k=0;k<40;k++)); do [[ -d "$G" ]] || break; sleep .1; done
+  ck "o escopo acaba com o julgamento" '[[ ! -d "$G" ]]'
+  novo orfao <<<'exit 4'; cp "$W/conta.jaula/grupo" "$W/g"; prep; cp "$W/g" "$J/grupo"; cmpr; ck "escopo que já acabou: a comparação sai pelo modo antigo" '[[ $RC == 4 ]]'
 fi
 
 echo "== comparador do MOJ roda direto; só o conteúdo decide =="

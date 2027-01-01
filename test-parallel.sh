@@ -75,6 +75,31 @@ ck "report.env: NPROCINFO=3 CPUNEEDEDINFO=2"         'grep -q "^NPROCINFO=3$" "$
 ck "report.html: 3 teste(s) × 2 CPU(s)"              'grep -q "3 teste(s) ao mesmo tempo × 2 CPU(s) por teste" "$WB/report.html"'
 ck "MAXPARALLELTESTS não passa dos grupos dados"     '[[ "$(maxpar)" -le 3 ]]'
 
+echo "== tudo de um teste roda na CPU dele: o comparador do MOJ, o do interativo e o do pacote =="
+mapfile -t LIVRES < <(taskset -pc $$ | sed 's/.*: //' | tr , '\n' | awk -F- '{for(i=$1;i<=(NF>1?$2:$1);i++)print i}' | head -3)
+if (( ${#LIVRES[@]} < 2 )); then echo "  (1 CPU só: pulado)"; else
+  GR="$(IFS='|'; echo "${LIVRES[*]}")"; cp -r "$MT/interactive" "$H"/; export CMP_LOG="$W/cmp.log"
+  # diff e tail (o que os comparadores do MOJ usam) anotam em que CPUs podem rodar
+  # (e de que comparador veio: a linha de comando do pai traz o arquivo do teste)
+  for b in diff tail; do printf '#!/bin/bash\necho "%s $(grep -oP "Cpus_allowed_list:\\s*\\K.*" /proc/self/status) $(tr "\\0" " " < /proc/$PPID/cmdline)" >> "$CMP_LOG"\nexec %s "$@"\n' $b "$(command -v $b)" > "$W/bin/$b"; chmod +x "$W/bin/$b"; done
+  # cada teste: a CPU dada à jaula da solução (-C) == a CPU em que o comparador rodou
+  mesma(){ # <linhas "teste cpu" do comparador>
+    DBG="$(sort -u "$W/cpucmp" | tr '\n' ' ') x $(grep ^start "$FAKE_LOG" | cut -d' ' -f3- | tr '\n' ' ')"
+    [[ "$(sort -u "$W/cpucmp")" == "$(awk '$1=="start"{sub("cpus=","",$4); print $3,$4}' "$FAKE_LOG" | sort -u)" && "$(cut -d' ' -f2 "$W/cpucmp" | sort -u | wc -l)" == "${#LIVRES[@]}" ]]; }
+  T6=(t1 t2 t3 t4 t5 t6)
+  mkpkg '' "${T6[@]}"; : > "$CMP_LOG"; run MOJ_TEST_CPUS=1 MOJ_PARALLEL=${#LIVRES[@]} MOJ_CPU_GROUPS="$GR"
+  doscmp(){ grep "^$1 .*$2 .*-team_output" "$CMP_LOG" | sed -E 's#^\S+ (\S+) .*/(t[0-9]+)-team_output.*#\2 \1#' > "$W/cpucmp"; }
+  doscmp diff lang/compare.sh; ck "o diff de sempre" mesma
+  mkpkg '' "${T6[@]}"; mkdir -p "$P/scripts"; cp "$MT/interactive/compare-stub.sh" "$P/scripts/compare.sh"; chmod +x "$P/scripts/compare.sh"; : > "$CMP_LOG"
+  run MOJ_TEST_CPUS=1 MOJ_PARALLEL=${#LIVRES[@]} MOJ_CPU_GROUPS="$GR"; doscmp tail interactive/compare.sh; ck "o do problema interativo" mesma
+  if bwrap --ro-bind / / --unshare-all true 2>/dev/null; then
+    mkpkg '' "${T6[@]}"; mkdir -p "$P/scripts"; printf '#!/bin/bash\necho "CPU $(grep -oP "Cpus_allowed_list:\\s*\\K.*" /proc/self/status)"\nexit 4\n' > "$P/scripts/compare.sh"; chmod +x "$P/scripts/compare.sh"
+    run MOJ_TEST_CPUS=1 MOJ_PARALLEL=${#LIVRES[@]} MOJ_CPU_GROUPS="$GR" MOJ_ROOTFS_EXTRAS=/nao/existe
+    for t in "${T6[@]}"; do echo "$t $(sed -n 's/^CPU //p' "$WB/$t-log.compare")"; done > "$W/cpucmp"; ck "o do pacote, na jaula dele" mesma
+  else echo "  (sem bwrap: o compare do pacote foi pulado)"; fi
+  rm -f "$W/bin/diff" "$W/bin/tail"
+fi
+
 echo "== rerun serial de TLE: libera os grupos ≥1 ANTES e roda no grupo 0 =="
 mkpkg 'CPUNEEDED=1' t1 t2 t3tle t4
 run MOJ_TEST_CPUS=1 MOJ_PARALLEL=2 MOJ_CPU_GROUPS='0|1' MOJ_RELEASE_FILE="$W/rel2"

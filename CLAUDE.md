@@ -61,13 +61,18 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   **Reprodutível** (pedido do Ribas): programas da ROOTFS e locale C.UTF-8 fixo. O `awk` do comparador é o **gawk** (bind sobre
   o `/usr/bin/mawk`), o do ALUNO segue o mawk: o mawk lê `nan`/`inf`/`0x10` como número e um `nan` impresso passava na tolerância. O
   `sysroot/Containerfile` traz gawk, bc e jq; rootfs sem eles (`RAIZ_TEM`) = programas do host, e o `check-deps.sh` avisa.
+  **UM escopo do systemd por JULGAMENTO, um grupo (cgroup v2) por comparação** (01/01/2027): quem abre escopo é o
+  `systemd --user`, um processo só e sem CPU fixa; um por teste esperava 0,3 s com os 27 slots ocupados e tirava quase uma CPU
+  de quem julgava nela. O `prepare` abre o escopo (`_abre_escopo`, vivo enquanto o `MOJ_COMPARE_DONO` viver) e o `run` cria o
+  grupo direto no kernel, com os mesmos tetos; onde não dá para mudar de cgroup, um escopo por comparação, como antes.
   Ferramenta nova para compare entra no Containerfile E no `RAIZ_TEM`. ⚠ Suíte que copia o `build-and-test.sh` para um diretório
   falso copia também a `compare-cage.sh`. Seguem no HOST, com código do autor: `conf`, `prep.sh`, `summary.sh` e o
   `validator.cpp`. Teste: `test-compare-cage.sh` (`make test-compare-cage`; com `CAGE_ROOT` novo, antigo e vazio).
 - **Paralelismo dos testes (24/09/2026)** no `build-and-test.sh`: cada teste roda em **k CPUs**
   (`CPUNEEDED` do conf, 1..64, default 1) e até **P** ao mesmo tempo. O AGENTE manda pelo ambiente
   e o ambiente VENCE conf/nproc: `MOJ_TEST_CPUS=k`, `MOJ_PARALLEL=P`, `MOJ_CPU_GROUPS="c0,c1|c2,c3|…"`
-  (P grupos; o worker g pina a jaula no grupo g via `cage-run.sh -C`), `MOJ_RELEASE_FILE` (worker
+  (P grupos; o worker g fica INTEIRO no grupo g, e a jaula recebe o mesmo `-C`. REGRA do Ribas, 01/01/2027: qualquer
+  comparador, o do pacote ou o nosso, roda na CPU que rodou o programa daquele teste), `MOJ_RELEASE_FILE` (worker
   sem teste anota o grupo — liberação de cauda; antes do rerun serial de TLE todos os grupos ≥1 são
   liberados e o harness se re-pina no grupo 0). Sem env: `P = min(nproc/k, MAXPARALLELTESTS)`,
   `ALLOWPARALLELTEST=n` ⇒ 1, sem pin. **Pool**: P workers (subshells) sobre a fila de testes,
