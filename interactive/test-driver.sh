@@ -4,7 +4,8 @@
 # Cobre o contrato pós-morte (bug do SIGPIPE, 2026-08-06): jogador que morre/sai sem ler a
 # resposta pendente vira RTE/WA (nunca UE); árbitro py com BrokenPipeError não vira AC falso;
 # árbitro genuinamente bugado segue UE; TERM (TL) inalterado. "WRONG EOF" (a conversa acabou no meio): RTE se o jogador
-# morreu, WA se só saiu. Os três árbitros do guia (docs/problema-interativo.md) são tirados de lá e rodam aqui.
+# morreu, WA se só saiu. Os três árbitros do guia (docs/problema-interativo.md) e os dois modelos do editor
+# (script-templates/interativo*) rodam aqui.
 #
 # DOIS ESTADOS DO SINAL (01/01/2027): no juiz o SIGPIPE chega IGNORADO (o agente é serviço do systemd, IgnoreSIGPIPE=yes, e a
 # jaula herda); num terminal ele vem normal. A matriz roda com ele normal, e a última seção com ele ignorado, como no juiz.
@@ -136,6 +137,8 @@ MODELOS=(guia-bash guia-python)
 if command -v g++ >/dev/null 2>&1; then g++ -O1 -o "$W/guia-cpp" "$W/guia.cpp" 2>"$W/gxx" && MODELOS+=(guia-cpp) || { echo "o modelo em C++ do guia não compila"; cat "$W/gxx"; exit 1; }
 else echo "PULADO: sem g++, o modelo em C++ do guia"; fi
 chmod +x "$W"/guia-*
+# e os modelos que o editor de problemas oferece (o +x deles vale: é o arquivo que vai para o pacote)
+for m in interativo interativo-rank; do cp -p "$HERE/../script-templates/$m/files/arbitro.sh" "$W/molde-$m"; MODELOS+=("molde-$m"); done
 
 # ---------- jogadores de teste --------------------------------------------------------------
 cat > "$W/pl-ok.sh"    <<'EOF'
@@ -177,6 +180,8 @@ read -r n; echo 10; exit 0
 EOF
 sed 's/exit 0/exit 7/' "$W/pg-sai0.sh" > "$W/pg-die.sh"
 sed 's/exit 0/kill -SEGV $$/' "$W/pg-sai0.sh" > "$W/pg-segv.sh"
+printf '#!/bin/bash\nread -r n; echo dez; read -r r; exit 0\n'  > "$W/pg-texto.sh"     # fala, mas não é um número
+printf '#!/bin/bash\nread -r n; echo 41+1; read -r r; exit 7\n' > "$W/pg-conta.sh"
 cat > "$W/pg-erra.sh" <<'EOF'
 #!/bin/bash
 read -r n; while echo 1; read -r r; do :; done; exit 7
@@ -254,6 +259,9 @@ fim_da_conversa(){
     TESTE="42 10"
     run_case $m pg-ok.sh;    ck "$1: $m: acertou -> AC com o score"     '[[ $RC == 0 ]] && out_is 9'
     run_case $m pg-erra.sh;  ck "$1: $m: gastou os palpites -> WA, mesmo morrendo depois" '[[ $RC == 0 ]] && out_is "WRONG estourou*"'
+    run_case $m pg-texto.sh; ck "$1: $m: palpite que não é número -> WA" '[[ $RC == 0 ]] && out_is "WRONG palpite invalido"'
+    # (o de C++ lê número a número: 41+1 são dois palpites, 41 e +1)
+    [[ $m == guia-cpp ]] || { run_case $m pg-conta.sh; ck "$1: $m: uma conta não é um número -> WA, mesmo morrendo depois" '[[ $RC == 0 ]] && out_is "WRONG palpite invalido"'; }
     run_case $m pg-sai0.sh;  ck "$1: $m: saiu no meio -> WA"            '[[ $RC == 0 ]] && out_is "WRONG o programa encerrou*"'
     run_case $m pg-die.sh;   ck "$1: $m: exit 7 no meio -> RTE"         "$RTE"
     run_case $m pg-segv.sh;  ck "$1: $m: SIGSEGV no meio -> RTE"        "$RTE"

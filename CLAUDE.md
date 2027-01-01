@@ -253,7 +253,7 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   outro sinal/exit≠0 sem `WRONG` ⇒ UE, e linha de log de árbitro morto NUNCA vira resultado
   (compare trata não-`WRONG` como AC — py com `BrokenPipeError` dava AC FALSO). Árbitros levam
   a proteção por linguagem (trap PIPE / excepthook+`os._exit(0)` / `SIG_IGN`); regressão:
-  `interactive/test-driver.sh` (/tmp fixo — dev/container). **`WRONG EOF <motivo>`** (01/01/2027) = a conversa acabou no
+  `interactive/test-driver.sh` (/tmp fixo — dev/container; roda também os árbitros do guia e os modelos do editor, `script-templates/interativo*`). **`WRONG EOF <motivo>`** (01/01/2027) = a conversa acabou no
   meio: jogador morto ⇒ RTE, jogador que só saiu ⇒ WA (driver antigo lê como `WRONG`). ⚠ No juiz o SIGPIPE chega IGNORADO (agente = serviço do
   systemd): o ramo "morto por SIGPIPE" só vale em terminal/CI, e o sinal NÃO deve voltar ao padrão na jaula (README do
   interactive). **Árbitro com a testlib (31/12/2026, Daniel

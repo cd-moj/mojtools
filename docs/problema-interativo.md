@@ -68,6 +68,9 @@ Regras do árbitro:
    `WRONG <motivo>`, e é WA mesmo que o programa quebre depois. Com `WRONG` sem o `EOF`, o programa que
    quebra no meio aparece como WA. (Juiz com driver anterior a 01/01/2027 lê `WRONG EOF` como um `WRONG`
    comum: nada quebra.)
+   **Veio algo que não é o que você pediu** (texto no lugar do número)? É `WRONG <motivo>`, e confira **antes**
+   de usar o valor: em Python, `except ValueError`; em bash, a expressão regular do modelo, porque `(( … ))`
+   calcula o que estiver escrito ali (`41+1` passaria por 42).
 5½. **Jogador sumiu na ESCRITA** (você responde e ele já morreu — o RE mais comum de
    aluno): vale a mesma linha, `WRONG EOF <motivo>`. Sem proteção o árbitro morre mudo (SIGPIPE em
    C/bash; `BrokenPipeError` + exit≠0 em Python). Os modelos abaixo trazem a proteção de cada
@@ -109,12 +112,13 @@ echo "$MAX"                             # stdout -> jogador
 for ((i=1; i<=MAX; i++)); do
   read -r palpite || { echo "WRONG EOF o programa encerrou sem acertar" >&2; exit 0; }
   echo "palpite $i: $palpite" >&2       # log livre
-  if (( palpite == ALVO )); then
+  [[ $palpite =~ ^-?[0-9]{1,18}$ ]] || { echo "WRONG palpite invalido" >&2; exit 0; }   # confira ANTES de fazer conta com ele
+  if [ "$palpite" -eq "$ALVO" ]; then
     echo OK
     echo "$((MAX - i + 1))" >&2         # ÚLTIMA linha do stderr = SCORE
     exit 0
   fi
-  (( palpite < ALVO )) && echo MAIOR || echo MENOR
+  [ "$palpite" -lt "$ALVO" ] && echo MAIOR || echo MENOR
 done
 echo "WRONG estourou as $MAX tentativas" >&2
 ```
@@ -132,6 +136,8 @@ def jogo():
             p = int(input())
         except EOFError:
             print("WRONG EOF o programa encerrou sem acertar", file=sys.stderr); return
+        except ValueError:                         # veio outra coisa no lugar do número
+            print("WRONG palpite invalido", file=sys.stderr); return
         print(f"palpite {i}: {p}", file=sys.stderr)
         if p == alvo:
             print("OK", flush=True)
