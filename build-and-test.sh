@@ -605,7 +605,8 @@ TOTALTESTS=$(ls -d $PROBLEMTEMPLATEDIR/tests/input/*|wc -l)
 function run-testinput()
 {
   local INPUT=$1
-  local FILE=$(basename $INPUT)
+  local FILE
+  FILE=$(basename $INPUT)
   # CAGE_CPUS (do worker, ou o grupo 0 no rerun): a jaula deste teste fica PINADA nessas CPUs
   # MOJ_CAGE_CPUSEC/MOJ_CAGE_CPUSTAT vazios (relógio de parede) = o cage-run de sempre
   rm -f "$workdirbase/$FILE-log.memevents"   # o da execução ANTERIOR (o rerun) nunca decide esta (revisão de 10/11/2026)
@@ -737,7 +738,8 @@ _verdict_for() {
   fi
   # limite de memória por RSS medido (res %M) — só se MEMLIMITMB no conf e o teste rodou.
   if [[ -n "${MEMLIMITMB:-}" && "$_V" != TLE && "$_V" != RE && "$_V" != RE_NZEC ]]; then
-    local RSSKB=$(grep '^res' $workdirbase/$FILE-log.timelog 2>/dev/null|awk '{print $NF}')
+    local RSSKB
+    RSSKB=$(grep '^res' $workdirbase/$FILE-log.timelog 2>/dev/null|awk '{print $NF}')
     if [[ "$RSSKB" =~ ^[0-9]+$ ]] && (( RSSKB > MEMLIMITMB*1024 )); then _V=MLE; fi
   fi
   # MORTO POR MEMÓRIA = MLE, não RE (09/11/2026; LATAM: 29 envios que estouraram a memória saíram como Runtime
