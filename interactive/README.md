@@ -6,7 +6,7 @@ por stdin/stdout dentro da jaula. **Tutorial de autoria (comece por aqui):
 
 | arquivo | vira no pacote | papel |
 |---|---|---|
-| `run.sh` | `scripts/c/run.sh` (+ symlinks `scripts/<lang> -> c`) — **CÓPIA REAL**, mas o juiz roda o DAQUI quando a cópia está em `run.sh.versoes` | roda árbitro+jogador cruzados por FIFOs (`stdbuf -oL`, `/bin/time` nos dois), materializa o RESULTADO em `/tmp/out`, trata TL (TERM), RTE, SIGPIPE do árbitro (= jogador sumiu ⇒ RTE/WA, nunca UE) e crash real do árbitro (UE). Regressão: `test-driver.sh` (matriz de 13 casos; rodar em dev/container, usa /tmp fixo). Driver ÚNICO — dispatch por extensão do `$BIN` (compilados, `.py`, `.sh`; melhor esforço `.js`/`.class`). |
+| `run.sh` | `scripts/c/run.sh` (+ symlinks `scripts/<lang> -> c`) — **CÓPIA REAL**, mas o juiz roda o DAQUI quando a cópia está em `run.sh.versoes` | roda árbitro+jogador cruzados por FIFOs (`stdbuf -oL`, `/bin/time` nos dois), materializa o RESULTADO em `/tmp/out`, trata TL (TERM), RTE, SIGPIPE do árbitro (= jogador sumiu ⇒ RTE/WA, nunca UE) e crash real do árbitro (UE). Regressão: `test-driver.sh` (25 casos, com o SIGPIPE normal e ignorado; rodar em dev/container, usa /tmp fixo). Driver ÚNICO — dispatch por extensão do `$BIN` (compilados, `.py`, `.sh`; melhor esforço `.js`/`.class`). |
 | `prep.sh` | `scripts/c/prep.sh` = **STUB** (`prep-stub.sh`; roda no HOST) | materializa o árbitro (em `$IA_DIR`, que entra na jaula como `/tmp/moj`; ou em `$workdir/arbitro`, se o `run.sh` foi editado ou no smoke) a partir de `scripts/arbitro.{cpp,cc,py,sh}` (ou `scripts/arbitro` pronto). C++ compila com `-static` (roda dentro do rootfs) e cache em `<pkg>/.arbitro-cache/` (fora do tl-checksum; o FONTE entra no checksum), com `flock` (juiz multi-slot). Usa o `g++` do host ou — o caso normal num juiz — o da rootfs via `bwrap`, **bindando tudo sob `/tmp`** (a rootfs é `/` READ-ONLY: bindar caminho do host lá dentro é `Can't mkdir parents` ⇒ árbitro não compila ⇒ UE). Sourced — nunca `exit`. |
 | `jogador.c` | — (o `prep.sh` o compila, no mesmo cache) | abre o contexto do programa do aluno (namespaces) e o executa (seção abaixo). |
 | `run.sh.versoes` | — | sha256 de cada versão do `run.sh`; o `prep.sh` decide por ela se o driver do pacote é o nosso ou foi editado. O `make check` cobra a versão atual. |
@@ -80,6 +80,13 @@ nada (`-DSEM_NS` e `-DABI_MAX`, no `jogador.c`).
 | árbitro exit ≠ 0 (contrato manda 0) | `/tmp/out`/última linha `WRONG` valem; senão jogador morto ⇒ **RTE** (fecha o AC falso do `BrokenPipeError` py); senão **UE**. Linha de log NUNCA vira resultado de árbitro anormal (não-`WRONG` ⇒ compare daria AC) |
 | sem o registro de término do árbitro | **UE** (ou WA, se a última linha é `WRONG`) |
 | tempo medido > TL | **TLE** (o juiz manda TERM; driver sai 0) |
+
+**SIGPIPE: no juiz ele chega IGNORADO, e deve continuar assim.** O agente é serviço do systemd (`IgnoreSIGPIPE=yes`) e a jaula
+herda. A linha "morto por SIGPIPE" da tabela só acontece fora do juiz (terminal, CI); no juiz a escrita falha, o árbitro segue e o
+resultado dele manda. Devolver o sinal ao padrão na jaula não daria RTE a quem morre no meio (os árbitros dos modelos ignoram o
+sinal por conta própria e dizem `WRONG` no fim da entrada) e tiraria o AC de quem acerta e sai sem ler a última linha de um
+árbitro sem proteção. Medido em 01/01/2027 nos 44 pacotes interativos do acervo, 244 programas em cada estado: nenhum veredicto
+muda. O `test-driver.sh` cobra os dois estados.
 
 ## Árbitro com a testlib (31/12/2026)
 

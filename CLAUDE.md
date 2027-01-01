@@ -253,7 +253,9 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   outro sinal/exit≠0 sem `WRONG` ⇒ UE, e linha de log de árbitro morto NUNCA vira resultado
   (compare trata não-`WRONG` como AC — py com `BrokenPipeError` dava AC FALSO). Árbitros levam
   a proteção por linguagem (trap PIPE / excepthook+`os._exit(0)` / `SIG_IGN`); regressão:
-  `interactive/test-driver.sh` (13 casos, /tmp fixo — dev/container). **Árbitro com a testlib (31/12/2026, Daniel
+  `interactive/test-driver.sh` (25 casos, /tmp fixo — dev/container). ⚠ No juiz o SIGPIPE chega IGNORADO (agente = serviço do
+  systemd): o ramo "morto por SIGPIPE" só vale em terminal/CI, e o sinal NÃO deve voltar ao padrão na jaula (README do
+  interactive). **Árbitro com a testlib (31/12/2026, Daniel
   Saad)**: `arbitro.cpp` com `#include "testlib.h"` (o interactor do Polygon, sem mudança) ⇒ o `prep.sh` compila contra a
   vendorada em `arbitro.bin` e põe o `testlib-adapter.sh` em `arbitro`, que traduz argumentos e exit
   codes. Nada no pacote mudou; sem o include, a chave do `.arbitro-cache` é a

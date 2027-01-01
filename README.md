@@ -415,7 +415,7 @@ resposta** — a JVM não obedece o `stdbuf` do driver e sem flush o jogador tra
 
 Guia de autoria: **[docs/problema-interativo.md](docs/problema-interativo.md)**. O driver tem uma
 **matriz de regressão** própria — `bash interactive/test-driver.sh` — que cobre o contrato de morte
-do jogador (quem sai sem ler a resposta vira RTE/WA, nunca erro de juiz). Ela usa caminhos fixos em
+do jogador (quem sai sem ler a resposta vira RTE/WA, nunca erro de juiz), com o SIGPIPE normal e ignorado (como no juiz). Ela usa caminhos fixos em
 `/tmp`: não rode numa máquina com julgamento ativo.
 
 ### Submissão de função (o aluno entrega só a função)

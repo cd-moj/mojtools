@@ -5,9 +5,17 @@
 # resposta pendente vira RTE/WA (nunca UE); árbitro py com BrokenPipeError não vira AC falso;
 # árbitro genuinamente bugado segue UE; TERM (TL) inalterado.
 #
+# DOIS ESTADOS DO SINAL (01/01/2027): no juiz o SIGPIPE chega IGNORADO (o agente é serviço do systemd, IgnoreSIGPIPE=yes, e a
+# jaula herda); num terminal ele vem normal. A matriz roda com ele normal, e a última seção com ele ignorado, como no juiz.
+#
 # Roda FORA da jaula (dev ou container) e usa os caminhos /tmp FIXOS do driver — NÃO rode
 # numa máquina com julgamento ativo. Precisa: bash, python3, /bin/time (GNU), mkfifo.
 set -u
+# a matriz começa com o SIGPIPE no padrão, venha de onde vier: o bash não consegue desfazer um sinal que já chegou ignorado
+if [[ -z "${TD_SINAL:-}" ]]; then
+  env --default-signal=PIPE true 2>/dev/null || { echo "test-driver: precisa do env --default-signal (coreutils 8.31+)"; exit 2; }
+  exec env --default-signal=PIPE TD_SINAL=1 bash "$0" "$@"
+fi
 # o MESMO limite de core da jaula (cage-run.sh): sem ele, o coletor de core do host segura aberto o pipe de quem morreu por sinal
 prlimit --pid $$ --core=1:1 2>/dev/null || ulimit -c 0
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -91,6 +99,19 @@ read -r r
 echo "10" >&2; exit 0
 EOF
 
+# decide e SÓ ENTÃO manda a última linha, que o jogador pode não ler; -ign = com a proteção dos modelos em C++ (SIG_IGN)
+cat > "$W/arb-final.sh" <<'EOF'
+#!/bin/bash
+echo "PING"
+read -r r; [[ "$r" == PONG ]] || { echo "WRONG resposta errada" >&2; exit 0; }
+sleep 0.4   # determinismo: o jogador que não lê o fim já saiu
+echo "OK"
+echo "10" >&2
+exit 0
+EOF
+sed "2i trap '' PIPE" "$W/arb-final.sh" > "$W/arb-final-ign.sh"
+sed "2i trap '' PIPE" "$W/arb.sh" > "$W/arb-ign.sh"
+
 # ---------- jogadores de teste --------------------------------------------------------------
 cat > "$W/pl-ok.sh"    <<'EOF'
 #!/bin/bash
@@ -170,6 +191,23 @@ run_case arb-wrong-exit1.sh pl-wrong.sh; ck "árbitro antigo WRONG+exit1 -> WA" 
 
 echo "== TERM (TL): caminho inalterado =="
 run_case arb.sh pl-sleep.sh term;      ck "TERM -> exit 0 (TLE sai pelo tempo)" '[[ $RC == 0 ]]'
+
+echo "== quem acerta e sai sem ler a última linha =="
+run_case arb-final.sh pl-exit0.sh;     ck "sinal normal, árbitro sem proteção -> WA"  '[[ $RC == 0 ]] && out_is "WRONG o programa encerrou sem ler*"'
+run_case arb-final-ign.sh pl-exit0.sh; ck "sinal normal, árbitro com SIG_IGN -> AC"   '[[ $RC == 0 ]] && out_is "10"'
+
+echo "== SIGPIPE ignorado, como no juiz: a escrita falha, o árbitro segue e o RESULTADO dele manda =="
+trap '' PIPE   # daqui em diante o driver, o árbitro e o jogador herdam
+ck "o sinal está mesmo ignorado nos filhos" '(( 0x$(sed -n "s/^SigIgn:[[:space:]]*//p" /proc/self/status) & 0x1000 ))'
+run_case arb.sh pl-ok.sh;              ck "AC: rc0 + score"                            '[[ $RC == 0 ]] && out_is "10"'
+run_case arb-final.sh pl-exit0.sh;     ck "acertou e saiu sem ler a última linha -> AC" '[[ $RC == 0 ]] && out_is "10"'
+run_case arb.sh pl-exit0.sh;           ck "saiu 0 no meio -> WA do árbitro"            '[[ $RC == 0 ]] && out_is "WRONG resposta errada"'
+run_case arb.sh pl-die.sh;             ck "morreu (exit!=0) no meio -> WA do árbitro"  '[[ $RC == 0 ]] && out_is "WRONG resposta errada"'
+run_case arb-ign.sh pl-segv.py;        ck "morreu (SIGSEGV) no meio -> WA do árbitro"  '[[ $RC == 0 ]] && out_is "WRONG resposta errada"'
+run_case arb.py pl-die.sh;             ck "py sem patch + jogador morto -> RTE (nunca AC)" '[[ $RC == 3 ]]'
+run_case arb.py pl-exit0.sh;           ck "py sem patch + saiu 0 -> UE (nunca AC)"     '[[ $RC == 0 ]] && [[ ! -s /tmp/out ]]'
+run_case arb-patched.py pl-die.sh;     ck "py patched: resultado MANDA (WA)"           '[[ $RC == 0 ]] && out_is "WRONG o programa encerrou sem ler*"'
+run_case arb-segv.py pl-ok.sh;         ck "árbitro SIGSEGV -> UE (out vazio)"          '[[ $RC == 0 ]] && [[ ! -s /tmp/out ]]'
 
 echo; echo "passed=$pass failed=$fail"
 (( fail == 0 ))

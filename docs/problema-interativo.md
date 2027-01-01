@@ -59,7 +59,8 @@ Regras do árbitro:
 4. **Termine com exit 0 SEMPRE** (inclusive no WRONG — quem decide o veredicto é o
    resultado, não o exit). Crash/sinal do árbitro = erro do PROBLEMA ⇒ vira UE — com UMA
    exceção: **SIGPIPE (o jogador fechou o pipe) é erro do ALUNO**, e o driver o trata
-   (RTE/WA); ainda assim, PROTEJA o árbitro (regra 5½) para dar WA com motivo.
+   (RTE/WA); ainda assim, PROTEJA o árbitro (regra 5½) para dar WA com motivo. No juiz o
+   SIGPIPE chega **ignorado**: a escrita falha e o árbitro segue até a próxima leitura.
 5. **Jogador sumiu no meio** (EOF ao ler): imprima `WRONG <motivo>` e saia 0 — o aluno
    vê Wrong Answer. Se preferir que crash do jogador apareça como Runtime Error, apenas
    NÃO produza resultado (saia 0 em silêncio): o driver detecta a morte do jogador e dá RTE.
@@ -69,7 +70,10 @@ Regras do árbitro:
    `PIPE` no bash, `except BrokenPipeError` + `os._exit(0)` no python, `SIG_IGN` no C++
    (a escrita falha e a próxima leitura cai no EOF da regra 5). O driver moderno já
    converte árbitro morto de SIGPIPE em RTE/WA, mas com a proteção o aluno recebe o
-   MOTIVO ("encerrou sem ler a resposta").
+   MOTIVO ("encerrou sem ler a resposta"). Com a proteção o veredicto é o mesmo no juiz
+   (SIGPIPE ignorado) e no seu terminal (SIGPIPE normal). No bash, o `trap` de `PIPE` só vale
+   no terminal: no juiz quem decide é a leitura seguinte, então confira **toda** leitura
+   (`read … || { echo "WRONG …" >&2; exit 0; }`).
 6. **Não trate time limit**: o juiz mata todo mundo no TL (o driver recebe TERM e o
    veredicto sai TLE pelo tempo medido).
 
@@ -322,7 +326,8 @@ para qualquer linguagem: o árbitro só fala depois de cada jogada, então ler a
   `stdbuf -oL`, mas isso não salva `printf` sem `\n`/flush — e **não alcança a JVM nem
   binário `-static`** (o `stdbuf` age por `LD_PRELOAD` sobre o stdio da libc). Ver a seção
   de flush por linguagem abaixo: em Java/Kotlin o flush explícito é OBRIGATÓRIO.
-- **Árbitro saindo com exit ≠ 0** ou morrendo por sinal ⇒ UE (erro do problema, não WA) — exceto SIGPIPE, que o driver converte em RTE/WA (jogador fechou o pipe); resultado `WRONG` explícito é honrado mesmo com exit ≠ 0. **Árbitro SEM a proteção da regra 5½** ⇒ o aluno que morre no meio ganha veredicto sem motivo (RTE) em vez do WA explicativo.
+- **Árbitro saindo com exit ≠ 0** ou morrendo por sinal ⇒ UE (erro do problema, não WA) — exceto SIGPIPE, que o driver converte em RTE/WA (jogador fechou o pipe); resultado `WRONG` explícito é honrado mesmo com exit ≠ 0. **Árbitro SEM a proteção da regra 5½** ⇒ em Python, o aluno que morre no meio ganha veredicto sem motivo (RTE) em vez do WA explicativo; em C++ e bash, o veredicto do seu terminal pode não ser o do juiz.
+- **Programa que quebra aparece como WA, e não RTE**: é o `WRONG` do seu árbitro no fim da entrada (regra 5), e o resultado do árbitro manda. O árbitro com a testlib já dá RTE nesse caso.
 - **`tests/output` faltando**: o portão de validação exige input/output em PARES —
   crie placeholders.
 - **Linguagem sem o driver** julga NÃO-interativamente (o jogador recebe o teste como entrada) —
