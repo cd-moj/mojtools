@@ -7,6 +7,7 @@
 # workdirbase, LOG(), TOTALTESTS, log.verdictall (mapa VERDICT[teste]=veredicto). Pode
 # sobrescrever FINALRESP/SCORE/SCORE_MAX/SCORE_KIND (contrato do report.env). Qualquer
 # teste WA zera a pontuação (jogada inválida invalida o rank); SCORE não-numérico conta 0.
+# RE/TLE/MLE num teste não soma nem zera os outros; sem NENHUM teste aceito, o veredicto é o dos testes.
 
 TOTALSCORE=0
 SOLVES=0
@@ -38,6 +39,12 @@ done
 if (( WA > 0 )); then
   TOTALSCORE=0
   FINALRESP="Wrong Answer, Score 0, $SOLVESTRING ($SOLVES/$TOTAL)"
+elif (( SOLVES == 0 )); then
+  # nenhum teste aceito: o veredicto é o dos testes (RE, TLE, MLE…), com o rótulo canônico do build-and-test.
+  # "Accepted" aqui contaria como problema resolvido (a plataforma lê o começo do texto).
+  V="${VERDICTCANON[$SMALLRESP]:-}"; [[ -z "$V" || "$V" == Accepted ]] && V="Judge Error"
+  TOTALSCORE=0
+  FINALRESP="$V, Score 0, $SOLVESTRING ($SOLVES/$TOTAL)"
 else
   FINALRESP="Accepted, Score $TOTALSCORE, $SOLVESTRING ($SOLVES/$TOTAL)"
 fi

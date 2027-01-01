@@ -291,7 +291,9 @@ moj push <pacote>
 ## Ranking (score contínuo)
 
 Com `--score`, o `scripts/summary.sh` soma o `SCORE` de cada teste aceito e o veredicto
-final vira `Accepted, Score <soma>, AAA… (N/T)`; **qualquer WRONG zera tudo**. O score de
+final vira `Accepted, Score <soma>, AAA… (N/T)`; **qualquer WRONG zera tudo**.
+Teste em que o programa quebrou ou estourou o tempo ou a memória não soma, e os outros continuam valendo; se
+nenhum teste foi aceito, o veredicto é o do erro (`Runtime Error, Score 0, RRR… (0/N)`). O score de
 cada teste é a última linha do stderr do árbitro (precisa ser numérico; info não-numérica
 conta 0). Para score RELATIVO a uma referência (ex.: razão contra o custo ótimo), grave a
 referência em `tests/output/N` e substitua o `scripts/compare.sh` por um custom que

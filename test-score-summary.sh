@@ -19,7 +19,7 @@ ck(){ if eval "$2"; then echo "  ok: $1"; ((pass++)); else echo "  FAIL: $1 :: $
 
 H="$W/mt"; mkdir -p "$H"
 cp "$MT"/build-and-test.sh "$MT"/compare-cage.sh "$MT"/gen-report.sh "$MT"/lang-canon.sh "$MT"/score-summary.sh "$H"/
-cp -r "$MT"/lang "$H"/lang
+cp -r "$MT"/lang "$H"/lang; cp -r "$MT"/interactive "$H"/interactive
 cat > "$H/cage-run.sh" <<'EOF'
 #!/bin/bash
 IN=""; OUT=""; TLOG=""; RW=""; SERR=""; BW=""
@@ -137,6 +137,34 @@ invariants
 echo "== sem tests/score: o caminho de sempre (nada mudou) =="
 mkpkg "" "" t1 t2 t3xtle t4; run
 ck "Time Limit Exceeded,75p, SCORE_KIND=tests"       '[[ "$FIN" == "Time Limit Exceeded,75p" && "$VC" == "Time Limit Exceeded" && "$SK" == tests ]]'
+
+echo "== RANKING (interactive/summary-score.sh): \"Accepted\" só com algum teste aceito =="
+# A plataforma conta como resolvido todo veredicto que começa com "Accepted". Sem nenhum teste aceito saía
+# "Accepted, Score 0, RRR (0/3)" para quem só caiu (RE, TLE ou MLE em tudo): agora sai o veredicto de verdade.
+rank(){ mkpkg "" "$1" "${@:2}"; mkdir -p "$P/scripts"; cp "$MT/interactive/summary-stub.sh" "$P/scripts/summary.sh"; run; }
+rank "" t1 t2 t3
+ck "tudo aceito: Accepted (3/3), SCORE_KIND=rank"    '[[ "$FIN" == "Accepted, Score 0, AAA (3/3)" && "$VC" == Accepted && "$SK" == rank ]]'
+rank "" t1xrte t2xrte
+ck "sinal em todos: Runtime Error, nunca Accepted"   '[[ "$FIN" == "Runtime Error, Score 0, RR (0/2)" && "$VC" == "Runtime Error" && "$SC" == 0 ]]'
+ck "banner do report.html = o mesmo veredicto"       '[[ "$(banner)" == "Runtime Error" ]]'
+rank "" t1xnz t2xnz
+ck "exit 1 em todos: o rótulo canônico (sem vírgula)" '[[ "$FIN" == "Runtime Error, Score 0, RR (0/2)" ]]'
+rank "" t1xtle t2xtle
+ck "tempo estourado em todos: Time Limit Exceeded"   '[[ "$FIN" == "Time Limit Exceeded, Score 0, TT (0/2)" && "$VC" == "Time Limit Exceeded" ]]'
+rank "MEMLIMITMB=256" t1xmle t2xmle
+ck "memória estourada em todos: Memory Limit Exceeded" '[[ "$FIN" == "Memory Limit Exceeded, Score 0, MM (0/2)" && "$VC" == "Memory Limit Exceeded" ]]'
+rank "" t1xwa t2xrte
+ck "algum WA: Wrong Answer, zera (como sempre)"      '[[ "$FIN" == "Wrong Answer, Score 0, WR (0/2)" && "$SC" == 0 ]]'
+rank "" t1 t2xrte
+ck "um aceito e um que caiu: segue Accepted com o que somou" '[[ "$FIN" == "Accepted, Score 0, AR (1/2)" ]]'
+# a soma, com o SCORE que o árbitro dá em cada teste (só o summary, no contexto que o build-and-test monta)
+soma(){ # <teste=veredicto=score…>
+  local d="$W/soma" t v s; rm -rf "$d"; mkdir -p "$d/pkg/tests/input" "$d/w"; : > "$d/w/log.verdictall"
+  for t in "$@"; do IFS== read -r t v s <<<"$t"; : > "$d/pkg/tests/input/$t"; echo "VERDICT[$t]=$v" >> "$d/w/log.verdictall"; echo "SCORE=$s" > "$d/w/$t-log.compare"; done
+  ( LOG(){ :; }; PROBLEMTEMPLATEDIR="$d/pkg"; workdirbase="$d/w"; SMALLRESP=RE; declare -A VERDICTCANON=([RE]="Runtime Error")
+    source "$MT/interactive/summary-score.sh"; echo "$FINALRESP|$SCORE|$SCORE_KIND" ); }
+DBG="$(soma t1=AC=10.5 t2=RE=99 t3=AC=7)"; ck "soma só os aceitos: 17.5, e o SCORE inteiro 17" '[[ "$DBG" == "Accepted, Score 17.5, ARA (2/3)|17|rank" ]]'
+DBG="$(soma t1=AC=10 t2=WA=5)"; ck "um WA zera a soma"                '[[ "$DBG" == "Wrong Answer, Score 0, AW (1/2)|0|rank" ]]'
 
 echo; echo "RESULT: $pass passed, $fail failed"
 (( fail == 0 ))
