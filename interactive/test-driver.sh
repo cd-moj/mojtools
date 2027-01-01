@@ -140,6 +140,14 @@ chmod +x "$W"/guia-*
 # e os modelos que o editor de problemas oferece (o +x deles vale: é o arquivo que vai para o pacote)
 for m in interativo interativo-rank; do cp -p "$HERE/../script-templates/$m/files/arbitro.sh" "$W/molde-$m"; MODELOS+=("molde-$m"); done
 
+# os mesmos, com uma pausa antes do OK: o jogador que acerta e sai sem o ler já saiu quando ele é escrito
+for m in "${MODELOS[@]}"; do case $m in
+  guia-python) sed 's/^\( *\)\(try: \)\{0,1\}print("OK", flush=True)/\1import time; time.sleep(0.4)\n&/' "$W/$m" > "$W/$m-lento" ;;
+  guia-cpp) { echo '#include <unistd.h>'; sed 's/puts("OK");/usleep(400000); &/' "$W/guia.cpp"; } > "$W/lento.cpp"; g++ -O1 -o "$W/$m-lento" "$W/lento.cpp" 2>/dev/null; continue ;;
+  *) sed 's/^ *echo OK$/sleep 0.4\n&/' "$W/$m" > "$W/$m-lento" ;;
+  esac; grep -q 'sleep' "$W/$m-lento" || { echo "a pausa não entrou em $m"; exit 1; }; chmod +x "$W/$m-lento"
+done
+
 # ---------- jogadores de teste --------------------------------------------------------------
 cat > "$W/pl-ok.sh"    <<'EOF'
 #!/bin/bash
@@ -174,6 +182,7 @@ cat > "$W/pg-ok.sh"   <<'EOF'
 #!/bin/bash
 read -r n; echo 10; read -r r; echo 42; read -r r; exit 0
 EOF
+printf '#!/bin/bash\nread -r n; echo 42; exit 0\n' > "$W/pg-some.sh"     # acerta e sai sem ler o OK
 cat > "$W/pg-sai0.sh" <<'EOF'
 #!/bin/bash
 read -r n; echo 10; exit 0
@@ -258,6 +267,7 @@ fim_da_conversa(){
   local m; for m in "${MODELOS[@]}"; do
     TESTE="42 10"
     run_case $m pg-ok.sh;    ck "$1: $m: acertou -> AC com o score"     '[[ $RC == 0 ]] && out_is 9'
+    run_case $m-lento pg-some.sh; ck "$1: $m: acertou e saiu sem ler o OK -> AC" '[[ $RC == 0 ]] && out_is 10'
     run_case $m pg-erra.sh;  ck "$1: $m: gastou os palpites -> WA, mesmo morrendo depois" '[[ $RC == 0 ]] && out_is "WRONG estourou*"'
     run_case $m pg-texto.sh; ck "$1: $m: palpite que não é número -> WA" '[[ $RC == 0 ]] && out_is "WRONG palpite invalido"'
     # (o de C++ lê número a número: 41+1 são dois palpites, 41 e +1)

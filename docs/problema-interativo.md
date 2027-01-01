@@ -80,6 +80,8 @@ Regras do árbitro:
    (SIGPIPE ignorado) e no seu terminal (SIGPIPE normal). No bash, o `trap` de `PIPE` só vale no
    terminal: no juiz quem decide é a leitura seguinte, então confira **toda** leitura
    (`read … || { echo "WRONG EOF …" >&2; exit 0; }`).
+   **A última resposta é a exceção**: quem já acertou pode sair sem lê-la, e isso é Accepted. Deixe essa
+   escrita falhar em silêncio e imprima o resultado depois dela, como nos modelos.
 6. **Não trate time limit**: o juiz mata todo mundo no TL (o driver recebe TERM e o
    veredicto sai TLE pelo tempo medido).
 
@@ -114,6 +116,7 @@ for ((i=1; i<=MAX; i++)); do
   echo "palpite $i: $palpite" >&2       # log livre
   [[ $palpite =~ ^-?[0-9]{1,18}$ ]] || { echo "WRONG palpite invalido" >&2; exit 0; }   # confira ANTES de fazer conta com ele
   if [ "$palpite" -eq "$ALVO" ]; then
+    trap '' PIPE                        # acertou: sair sem ler este OK não é erro
     echo OK
     echo "$((MAX - i + 1))" >&2         # ÚLTIMA linha do stderr = SCORE
     exit 0
@@ -140,7 +143,8 @@ def jogo():
             print("WRONG palpite invalido", file=sys.stderr); return
         print(f"palpite {i}: {p}", file=sys.stderr)
         if p == alvo:
-            print("OK", flush=True)
+            try: print("OK", flush=True)
+            except BrokenPipeError: pass           # acertou: sair sem ler este OK não é erro
             print(maxt - i + 1, file=sys.stderr)   # última linha = score
             return
         print("MAIOR" if p < alvo else "MENOR", flush=True)
@@ -151,8 +155,8 @@ try:
 except BrokenPipeError:
     # jogador fechou o pipe (morreu/saiu sem ler a resposta)
     print("WRONG EOF o programa encerrou sem ler a resposta", file=sys.stderr)
-    sys.stderr.flush()
-    os._exit(0)   # sem os._exit, o flush do stdout QUEBRADO na saída viraria exit != 0
+sys.stderr.flush()
+os._exit(0)   # SEMPRE: sem ele, o flush do stdout QUEBRADO na saída viraria exit != 0
 ```
 
 ### Árbitro em C++ (`arbitro.cpp` — compilado pelo driver, com cache)

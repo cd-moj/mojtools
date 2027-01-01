@@ -12,6 +12,7 @@ for ((i=1; i<=MAX; i++)); do
   echo "palpite $i: $palpite" >&2
   [[ $palpite =~ ^-?[0-9]{1,18}$ ]] || { echo "WRONG palpite invalido" >&2; exit 0; }   # confira ANTES de fazer conta com ele
   if [ "$palpite" -eq "$ALVO" ]; then
+    trap '' PIPE   # acertou: sair sem ler este OK não é erro
     echo OK
     echo "$((MAX - i + 1))" >&2
     exit 0
