@@ -14,6 +14,8 @@
 #     "WRONG <motivo>" no erro. (Compat: árbitro que grava /tmp/out direto é respeitado.)
 #   - O RESULTADO do árbitro MANDA: com resultado, o exit do jogador é ignorado;
 #     sem resultado, jogador que morreu = RTE (exit 3) e silêncio = UE (compare 13).
+#   - "WRONG EOF <motivo>" = o árbitro reprovou porque a conversa ACABOU no meio, e não pela resposta: jogador que
+#     morreu = RTE (exit 3); jogador que só saiu = "WRONG <motivo>". Num driver anterior a mesma linha é um WRONG comum.
 #   - Morte ANORMAL do árbitro: SIGPIPE (13) = o JOGADOR fechou o pipe -> RTE (jogador
 #     morto) ou WRONG (saiu sem ler); qualquer outro sinal = erro do JUIZ -> UE; exit != 0
 #     sem resultado = UE. De árbitro morto/anormal só se honra /tmp/out explícito ou última
@@ -29,7 +31,23 @@ exec 2>/tmp/stderrlog
 # não-vazia do log (stderr) dele. NUNCA recriar /tmp/out (é um bind de arquivo): só '>'.
 materializa() {
   [[ -s /tmp/out ]] && return 0
-  ultima_linha && printf '%s\n' "$ULTIMA" > /tmp/out
+  ultima_linha && entrega
+}
+
+# entrega: a ULTIMA vira o resultado. O "WRONG EOF" (a conversa acabou no meio) é o único que olha como o jogador terminou, e
+# não depende de quem termina antes: o `time` do jogador segura as duas FIFOs até gravar o aluno.time, então o árbitro só vê o
+# fim da entrada, ou a escrita falhar, depois que esse registro está completo
+entrega() {
+  if [[ "$ULTIMA" == "WRONG EOF" || "$ULTIMA" == "WRONG EOF"[[:space:]]* ]]; then
+    local motivo="${ULTIMA#WRONG EOF}"; motivo="${motivo#"${motivo%%[![:space:]]*}"}"
+    : "${motivo:=o programa encerrou antes do fim da conversa}"
+    if (( aluno_died )); then
+      echo "DRIVER: o programa morreu no meio da conversa (o árbitro disse: $motivo) -> Runtime Error" >&2
+      exit 3
+    fi
+    ULTIMA="WRONG $motivo"
+  fi
+  printf '%s\n' "$ULTIMA" > /tmp/out
 }
 
 # ultima_linha: a última linha não vazia do stderr do árbitro, em ULTIMA (bytes, em qualquer codificação). Só vale lida até o
@@ -56,10 +74,12 @@ registro() { REG=""; [[ -r "$1" ]] && read -r -d '' REG < "$1"; }
 # imprime o WRONG antes de sair — inclusive sob driver antigo.)
 wrong_do_log() {
   ultima_linha && [[ "$ULTIMA" == WRONG* ]] || return 1
-  printf '%s\n' "$ULTIMA" > /tmp/out
+  entrega
 }
 
+aluno_died=0
 sai_tl() {
+  aluno_died=0   # no TL saímos sempre 0
   echo "======== DRIVER: TERM recebido (time limit do jogador)" >&2
   cat /tmp/arbitro.log >&2 2>/dev/null
   [[ -s /tmp/out ]] || wrong_do_log

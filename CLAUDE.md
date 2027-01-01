@@ -248,12 +248,13 @@ cada comando + contrato de `lang/<lang>/`. **Formato do pacote: `cdmoj/docs/PACO
   com `-static` e cache FORA de `scripts/`; `compare.sh` genérico 13/6/4;
   `summary-score.sh` p/ ranking) + `install-interactive.sh <pkg> <arbitro> [--score]`.
   Protocolo: árbitro lê o teste de `argv[1]`; ÚLTIMA linha do stderr = resultado
-  (`WRONG <motivo>` ⇒ WA). **Morte anormal do árbitro (2026-08-06)**: SIGPIPE = o JOGADOR
+  (`WRONG <motivo>` ⇒ WA; `WRONG EOF <motivo>` ⇒ RTE/WA). **Morte anormal do árbitro (2026-08-06)**: SIGPIPE = o JOGADOR
   fechou o pipe ⇒ RTE/WA (nunca UE — era a vala "sinal ⇒ UE" que virava chamado em prova);
   outro sinal/exit≠0 sem `WRONG` ⇒ UE, e linha de log de árbitro morto NUNCA vira resultado
   (compare trata não-`WRONG` como AC — py com `BrokenPipeError` dava AC FALSO). Árbitros levam
   a proteção por linguagem (trap PIPE / excepthook+`os._exit(0)` / `SIG_IGN`); regressão:
-  `interactive/test-driver.sh` (25 casos, /tmp fixo — dev/container). ⚠ No juiz o SIGPIPE chega IGNORADO (agente = serviço do
+  `interactive/test-driver.sh` (/tmp fixo — dev/container). **`WRONG EOF <motivo>`** (01/01/2027) = a conversa acabou no
+  meio: jogador morto ⇒ RTE, jogador que só saiu ⇒ WA (driver antigo lê como `WRONG`). ⚠ No juiz o SIGPIPE chega IGNORADO (agente = serviço do
   systemd): o ramo "morto por SIGPIPE" só vale em terminal/CI, e o sinal NÃO deve voltar ao padrão na jaula (README do
   interactive). **Árbitro com a testlib (31/12/2026, Daniel
   Saad)**: `arbitro.cpp` com `#include "testlib.h"` (o interactor do Polygon, sem mudança) ⇒ o `prep.sh` compila contra a

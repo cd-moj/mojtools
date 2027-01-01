@@ -14,6 +14,7 @@ for L in C $(locale -a 2>/dev/null | grep -iE '^(C|en_US|pt_BR)\.utf-?8$'); do
   t 4  "score"                                '10\n'
   t 4  "texto acentuado em UTF-8"             'ok é isso\n'
   t 6  "WRONG"                                'log\nWRONG motivo\n'
+  t 6  "WRONG EOF, de um driver que não o trata" 'WRONG EOF motivo\n'
   t 6  "WRONG acentuado em UTF-8"             "WRONG não é número\n"
   t 6  "WRONG com byte que não é UTF-8"       "WRONG veio '1\376'\n"
   t 6  "WRONG com byte nulo"                  "WRONG veio '1\000'\n"

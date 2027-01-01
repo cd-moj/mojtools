@@ -159,6 +159,10 @@ printf 'import sys, os\nif __name__ == "__main__": input()\nsys.stderr.write("1\
 printf 'import sys\ninput(); sys.stdout.buffer.write(b"1\\0\\n"); sys.stdout.flush()\n'    > "$W/nulo.py"
 printf 'import sys\ninput(); sys.stdout.buffer.write(b"1\\xfe\\n"); sys.stdout.flush()\n' > "$W/byte.py"
 printf 'open("/tmp/out","w").write("1\\n")\n' > "$W/grava.py"
+# a conversa acaba no meio: morre de exceção, sai com 0, morre DEPOIS de uma resposta que não é número
+printf 'input(); print(1, flush=True); input(); raise SystemError("quebrou")\n' > "$W/quebra.py"
+printf 'input(); print(1, flush=True); input()\n'                               > "$W/para.py"
+printf 'input(); print("x", flush=True); input()\n'                             > "$W/letra.py"
 
 # --- cópias do mojtools em que o `jogador` cai na reserva: sem namespace, com o Landlock 4 (r4) e sem ele (r0) ---
 for abi in 0 4; do
@@ -174,7 +178,8 @@ julga(){
 }
 res(){ V="$(tail -n1 "$W/v.$1")"; WD="$W/wd.$1"; }
 
-for p in p0 p4 editado publicado compila; do cp -r "$W/base" "$W/$p"; done
+for p in p0 p4 editado publicado compila eof; do cp -r "$W/base" "$W/$p"; done
+sed -i 's/WRONG saiu antes/WRONG EOF saiu antes/' "$W/eof/scripts/arbitro.py"
 sed -i '2i # ajuste do autor' "$W/editado/scripts/c/run.sh"
 sed -i '2i # versão anterior'  "$W/publicado/scripts/c/run.sh"
 printf '%s  teste\n' "$(sha256sum < "$W/publicado/scripts/c/run.sh" | cut -d' ' -f1)" >> "$W/r4/interactive/run.sh.versoes"
@@ -195,6 +200,7 @@ roda ok "$MT" base ok.py;  roda ok0 "$W/r0" p0 ok.py;  roda ok4 "$W/r4" p4 ok.py
 for f in mapa.py random.py grava.py modo.py filho.c nulo.py byte.py term-script.py term-arbitro.py; do
   roda "${f%.*}" "$MT" base $f; roda "${f%.*}.r4" "$W/r4" p4 $f
 done
+for f in quebra para letra; do roda $f "$MT" eof $f.py; done; roda quebra.sem "$MT" base quebra.py
 roda ed "$MT" editado ok.py; roda pub "$W/r4" publicado ok.py
 roda comp "$MT" compila errado.py; roda compok "$MT" compila ok.py; wait
 
@@ -251,6 +257,11 @@ for n in grava term-script term-arbitro; do res $n; ck "$n não dá AC" '[[ -n "
 for n in grava modo filho term-script term-arbitro; do res $n.r4; semc || ck "reserva: $n não dá AC" '[[ -n "$V" && "$V" != Accepted* ]]'; done
 res term-script.r4;  ck "reserva: o driver recebeu o sinal"         'grep -q "DRIVER: TERM recebido" "$WD/1-stderr"'
 res term-arbitro.r4; ck "reserva: o árbitro recebeu o sinal"        'grep -q "sem o registro de término do árbitro" "$WD/1-stderr"'
+echo "== a conversa que acaba no meio: WRONG EOF =="
+res quebra;     ck "o programa morreu -> Runtime Error"             '[[ "$V" == *"Runtime Error"* ]] && grep -q "morreu no meio" "$WD/1-stderr"'
+res para;       ck "o programa só saiu -> Wrong Answer"             '[[ "$V" == "Wrong Answer"* ]] && grep -q "WRONG saiu antes" "$WD/1-log.compare"'
+res letra;      ck "resposta errada, e morreu depois -> Wrong Answer" '[[ "$V" == "Wrong Answer"* ]]'
+res quebra.sem; ck "árbitro que diz só WRONG: segue Wrong Answer"   '[[ "$V" == "Wrong Answer"* ]]'
 echo "== o jogador.c: o fim do programa e a escolha do contexto =="
 J="$(ls "$W"/base/.arbitro-cache/jogador.* | grep -v log | head -1)"
 # jog <opções do bwrap> -- <comando>: "<exit> <modo>"

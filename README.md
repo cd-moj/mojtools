@@ -397,7 +397,8 @@ bash mojtools/interactive/install-interactive.sh <pacote> arbitro.cpp \
 ```
 
 O árbitro recebe o teste como argumento e conversa com a solução por FIFOs. A **última linha** do
-stderr do árbitro é o resultado (`WRONG <motivo>` reprova). Com `--score`, o problema vira um ranking
+stderr do árbitro é o resultado (`WRONG <motivo>` reprova; `WRONG EOF <motivo>`, quando a conversa acaba no meio, vira Runtime
+Error se o programa morreu). Com `--score`, o problema vira um ranking
 (a nota é o desempenho, não o acerto).
 
 Em C++ o árbitro pode usar a **testlib**: basta o `#include "testlib.h"`, e o `interactor.cpp` do Polygon compila sem

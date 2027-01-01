@@ -55,25 +55,28 @@ Regras do árbitro:
 3. **stderr é o seu log** (aparece no report do aluno conforme a política do contest).
    A **ÚLTIMA linha do stderr é o RESULTADO**:
    - sucesso ⇒ imprima o **score** (número) ou uma informação final;
-   - erro do jogador ⇒ imprima **`WRONG <motivo>`** (ex.: `WRONG clicou em bomba (10,5)`).
+   - erro do jogador ⇒ imprima **`WRONG <motivo>`** (ex.: `WRONG clicou em bomba (10,5)`);
+   - a conversa acabou no meio ⇒ imprima **`WRONG EOF <motivo>`** (regra 5).
 4. **Termine com exit 0 SEMPRE** (inclusive no WRONG — quem decide o veredicto é o
    resultado, não o exit). Crash/sinal do árbitro = erro do PROBLEMA ⇒ vira UE — com UMA
    exceção: **SIGPIPE (o jogador fechou o pipe) é erro do ALUNO**, e o driver o trata
-   (RTE/WA); ainda assim, PROTEJA o árbitro (regra 5½) para dar WA com motivo. No juiz o
+   (RTE/WA); ainda assim, PROTEJA o árbitro (regra 5½), para o aluno receber o motivo. No juiz o
    SIGPIPE chega **ignorado**: a escrita falha e o árbitro segue até a próxima leitura.
-5. **Jogador sumiu no meio** (EOF ao ler): imprima `WRONG <motivo>` e saia 0 — o aluno
-   vê Wrong Answer. Se preferir que crash do jogador apareça como Runtime Error, apenas
-   NÃO produza resultado (saia 0 em silêncio): o driver detecta a morte do jogador e dá RTE.
+5. **Jogador sumiu no meio** (EOF ao ler): imprima **`WRONG EOF <motivo>`** e saia 0. O driver olha
+   como o programa terminou: se ele **morreu** (exit ≠ 0 ou sinal), o aluno vê **Runtime Error**; se só
+   saiu, vê **Wrong Answer** com o motivo. Use o `EOF` só quando a conversa acabou: resposta errada é
+   `WRONG <motivo>`, e é WA mesmo que o programa quebre depois. Com `WRONG` sem o `EOF`, o programa que
+   quebra no meio aparece como WA. (Juiz com driver anterior a 01/01/2027 lê `WRONG EOF` como um `WRONG`
+   comum: nada quebra.)
 5½. **Jogador sumiu na ESCRITA** (você responde e ele já morreu — o RE mais comum de
-   aluno): sem proteção o árbitro morre mudo (SIGPIPE em C/bash; `BrokenPipeError` +
-   exit≠0 em Python). Os modelos abaixo trazem a proteção de cada linguagem — trap
-   `PIPE` no bash, `except BrokenPipeError` + `os._exit(0)` no python, `SIG_IGN` no C++
-   (a escrita falha e a próxima leitura cai no EOF da regra 5). O driver moderno já
-   converte árbitro morto de SIGPIPE em RTE/WA, mas com a proteção o aluno recebe o
-   MOTIVO ("encerrou sem ler a resposta"). Com a proteção o veredicto é o mesmo no juiz
-   (SIGPIPE ignorado) e no seu terminal (SIGPIPE normal). No bash, o `trap` de `PIPE` só vale
-   no terminal: no juiz quem decide é a leitura seguinte, então confira **toda** leitura
-   (`read … || { echo "WRONG …" >&2; exit 0; }`).
+   aluno): vale a mesma linha, `WRONG EOF <motivo>`. Sem proteção o árbitro morre mudo (SIGPIPE em
+   C/bash; `BrokenPipeError` + exit≠0 em Python). Os modelos abaixo trazem a proteção de cada
+   linguagem — trap `PIPE` no bash, `except BrokenPipeError` + `os._exit(0)` no python, `SIG_IGN` no
+   C++ (a escrita falha e a próxima leitura cai no EOF da regra 5). O driver já converte árbitro morto
+   de SIGPIPE em RTE/WA, mas com a proteção o aluno recebe o MOTIVO, e o veredicto é o mesmo no juiz
+   (SIGPIPE ignorado) e no seu terminal (SIGPIPE normal). No bash, o `trap` de `PIPE` só vale no
+   terminal: no juiz quem decide é a leitura seguinte, então confira **toda** leitura
+   (`read … || { echo "WRONG EOF …" >&2; exit 0; }`).
 6. **Não trate time limit**: o juiz mata todo mundo no TL (o driver recebe TERM e o
    veredicto sai TLE pelo tempo medido).
 
@@ -82,7 +85,8 @@ Regras do árbitro:
 | o árbitro produziu | veredicto |
 |---|---|
 | score/info (última linha) | **Accepted** (o compare ecoa `SCORE=<valor>` p/ o summary) |
-| `WRONG <motivo>` | **Wrong Answer** |
+| `WRONG <motivo>` | **Wrong Answer** (mesmo se o jogador morreu) |
+| `WRONG EOF <motivo>` | **Runtime Error** se o jogador morreu; **Wrong Answer** com o motivo se ele só saiu |
 | nada + jogador morreu | **Runtime Error** |
 | nada + jogador ok | **UE** (anormal — árbitro com bug) |
 | (árbitro morto por **SIGPIPE** — o jogador fechou o pipe) | **RTE** (jogador morto) ou **WA** "encerrou sem ler" (saiu 0); resultado `WRONG` do árbitro, se houver, MANDA |
@@ -98,12 +102,12 @@ tentativas sobraram.
 
 ```bash
 #!/bin/bash
-# jogador fechou o pipe (morreu/saiu sem ler a resposta)? SIGPIPE -> WRONG com motivo
-trap 'echo "WRONG o programa encerrou sem ler a resposta" >&2; exit 0' PIPE
+# jogador fechou o pipe (morreu/saiu sem ler a resposta)? SIGPIPE -> a conversa acabou no meio
+trap 'echo "WRONG EOF o programa encerrou sem ler a resposta" >&2; exit 0' PIPE
 read -r ALVO MAX < "$1"                 # o teste vem de argv[1]
 echo "$MAX"                             # stdout -> jogador
 for ((i=1; i<=MAX; i++)); do
-  read -r palpite || { echo "WRONG jogador encerrou sem acertar" >&2; exit 0; }
+  read -r palpite || { echo "WRONG EOF o programa encerrou sem acertar" >&2; exit 0; }
   echo "palpite $i: $palpite" >&2       # log livre
   if (( palpite == ALVO )); then
     echo OK
@@ -127,7 +131,7 @@ def jogo():
         try:
             p = int(input())
         except EOFError:
-            print("WRONG jogador encerrou sem acertar", file=sys.stderr); return
+            print("WRONG EOF o programa encerrou sem acertar", file=sys.stderr); return
         print(f"palpite {i}: {p}", file=sys.stderr)
         if p == alvo:
             print("OK", flush=True)
@@ -140,7 +144,7 @@ try:
     jogo()
 except BrokenPipeError:
     # jogador fechou o pipe (morreu/saiu sem ler a resposta)
-    print("WRONG o programa encerrou sem ler a resposta", file=sys.stderr)
+    print("WRONG EOF o programa encerrou sem ler a resposta", file=sys.stderr)
     sys.stderr.flush()
     os._exit(0)   # sem os._exit, o flush do stdout QUEBRADO na saída viraria exit != 0
 ```
@@ -152,7 +156,7 @@ except BrokenPipeError:
 #include <csignal>
 int main(int argc, char** argv) {
     // jogador fechou o pipe? a escrita falha (em vez de SIGPIPE matar o árbitro) e a
-    // PRÓXIMA leitura cai no EOF -> "WRONG jogador encerrou" (regra 5)
+    // PRÓXIMA leitura cai no EOF -> "WRONG EOF …" (regra 5)
     std::signal(SIGPIPE, SIG_IGN);
     long alvo, maxt;
     FILE* f = fopen(argv[1], "r");
@@ -164,7 +168,10 @@ int main(int argc, char** argv) {
     }
     printf("%ld\n", maxt); fflush(stdout);
     for (long i = 1, p; i <= maxt; i++) {
-        if (scanf("%ld", &p) != 1) { fprintf(stderr, "WRONG jogador encerrou\n"); return 0; }
+        if (scanf("%ld", &p) != 1) {                   // acabou a conversa, ou não é número?
+            fputs(feof(stdin) ? "WRONG EOF o programa encerrou sem acertar\n" : "WRONG palpite invalido\n", stderr);
+            return 0;
+        }
         if (p == alvo) {
             puts("OK"); fflush(stdout);
             fprintf(stderr, "%ld\n", maxt - i + 1);   // última linha = score
@@ -327,7 +334,7 @@ para qualquer linguagem: o árbitro só fala depois de cada jogada, então ler a
   binário `-static`** (o `stdbuf` age por `LD_PRELOAD` sobre o stdio da libc). Ver a seção
   de flush por linguagem abaixo: em Java/Kotlin o flush explícito é OBRIGATÓRIO.
 - **Árbitro saindo com exit ≠ 0** ou morrendo por sinal ⇒ UE (erro do problema, não WA) — exceto SIGPIPE, que o driver converte em RTE/WA (jogador fechou o pipe); resultado `WRONG` explícito é honrado mesmo com exit ≠ 0. **Árbitro SEM a proteção da regra 5½** ⇒ em Python, o aluno que morre no meio ganha veredicto sem motivo (RTE) em vez do WA explicativo; em C++ e bash, o veredicto do seu terminal pode não ser o do juiz.
-- **Programa que quebra aparece como WA, e não RTE**: é o `WRONG` do seu árbitro no fim da entrada (regra 5), e o resultado do árbitro manda. O árbitro com a testlib já dá RTE nesse caso.
+- **Programa que quebra aparece como WA, e não RTE**: o árbitro disse `WRONG` no fim da entrada sem o `EOF` (regra 5). Troque por `WRONG EOF <motivo>`. O árbitro com a testlib já dá RTE nesse caso, sem mudar nada.
 - **`tests/output` faltando**: o portão de validação exige input/output em PARES —
   crie placeholders.
 - **Linguagem sem o driver** julga NÃO-interativamente (o jogador recebe o teste como entrada) —

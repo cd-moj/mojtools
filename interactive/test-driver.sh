@@ -3,7 +3,8 @@
 #
 # Cobre o contrato pós-morte (bug do SIGPIPE, 2026-08-06): jogador que morre/sai sem ler a
 # resposta pendente vira RTE/WA (nunca UE); árbitro py com BrokenPipeError não vira AC falso;
-# árbitro genuinamente bugado segue UE; TERM (TL) inalterado.
+# árbitro genuinamente bugado segue UE; TERM (TL) inalterado. "WRONG EOF" (a conversa acabou no meio): RTE se o jogador
+# morreu, WA se só saiu. Os três árbitros do guia (docs/problema-interativo.md) são tirados de lá e rodam aqui.
 #
 # DOIS ESTADOS DO SINAL (01/01/2027): no juiz o SIGPIPE chega IGNORADO (o agente é serviço do systemd, IgnoreSIGPIPE=yes, e a
 # jaula herda); num terminal ele vem normal. A matriz roda com ele normal, e a última seção com ele ignorado, como no juiz.
@@ -112,6 +113,30 @@ EOF
 sed "2i trap '' PIPE" "$W/arb-final.sh" > "$W/arb-final-ign.sh"
 sed "2i trap '' PIPE" "$W/arb.sh" > "$W/arb-ign.sh"
 
+# "WRONG EOF": a conversa acabou no meio. Um por jeito de o dizer
+cat > "$W/arb-eof.sh" <<'EOF'
+#!/bin/bash
+for i in 1 2; do
+  echo "PING"
+  read -r r || { echo "WRONG EOF o programa sumiu" >&2; exit 0; }
+  [[ "$r" == PONG ]] || { echo "WRONG resposta errada" >&2; exit 0; }
+done
+echo "10" >&2; exit 0
+EOF
+sed 's/; exit 0; }$/; exit 1; }/' "$W/arb-eof.sh" > "$W/arb-eof-exit1.sh"
+sed 's/WRONG EOF o programa sumiu/WRONG EOF/' "$W/arb-eof.sh" > "$W/arb-eof-so.sh"
+sed 's/WRONG EOF o programa sumiu/WRONG EOFX 1/' "$W/arb-eof.sh" > "$W/arb-eofx.sh"
+sed 's/o programa sumiu" >&2; exit 0/o programa sumiu" >\&2; exec sleep 300/' "$W/arb-eof.sh" > "$W/arb-eof-trava.sh"
+# os modelos do guia: o 1º bloco de código depois do título de cada um
+GUIA="$HERE/../docs/problema-interativo.md"
+modelo(){ awk -v t="### Árbitro em $1 " 'index($0, t) == 1 {a=1; next} a && /^```/ {if (b) exit; b=1; next} b' "$GUIA"; }
+modelo bash > "$W/guia-bash"; modelo python > "$W/guia-python.src"; modelo C++ > "$W/guia.cpp"
+{ echo '#!/usr/bin/env python3'; cat "$W/guia-python.src"; } > "$W/guia-python"
+MODELOS=(guia-bash guia-python)
+if command -v g++ >/dev/null 2>&1; then g++ -O1 -o "$W/guia-cpp" "$W/guia.cpp" 2>"$W/gxx" && MODELOS+=(guia-cpp) || { echo "o modelo em C++ do guia não compila"; cat "$W/gxx"; exit 1; }
+else echo "PULADO: sem g++, o modelo em C++ do guia"; fi
+chmod +x "$W"/guia-*
+
 # ---------- jogadores de teste --------------------------------------------------------------
 cat > "$W/pl-ok.sh"    <<'EOF'
 #!/bin/bash
@@ -135,6 +160,27 @@ cat > "$W/pl-wrong.sh" <<'EOF'
 #!/bin/bash
 read -r l; echo "NOPE"; read -r l; exit 0
 EOF
+cat > "$W/pl-wrong-die.sh" <<'EOF'
+#!/bin/bash
+read -r l; echo "NOPE"; read -r l; exit 7     # responde errado e SÓ DEPOIS morre: o árbitro já decidiu pela resposta
+EOF
+printf '#!/bin/bash\nread -r l; exit 7\n' > "$W/pl-die-ja.sh"     # somem sem responder nada
+printf '#!/bin/bash\nread -r l; exit 0\n' > "$W/pl-sai-ja.sh"
+# os do guia: o alvo é 42, e um palpite só não acaba o jogo
+cat > "$W/pg-ok.sh"   <<'EOF'
+#!/bin/bash
+read -r n; echo 10; read -r r; echo 42; read -r r; exit 0
+EOF
+cat > "$W/pg-sai0.sh" <<'EOF'
+#!/bin/bash
+read -r n; echo 10; exit 0
+EOF
+sed 's/exit 0/exit 7/' "$W/pg-sai0.sh" > "$W/pg-die.sh"
+sed 's/exit 0/kill -SEGV $$/' "$W/pg-sai0.sh" > "$W/pg-segv.sh"
+cat > "$W/pg-erra.sh" <<'EOF'
+#!/bin/bash
+read -r n; while echo 1; read -r r; do :; done; exit 7
+EOF
 cat > "$W/pl-sleep.sh" <<'EOF'
 #!/bin/bash
 sleep 300
@@ -154,7 +200,7 @@ run_case(){
   cp "$W/$1" /tmp/dir/arbitro
   cp "$W/$2" "/tmp/dir/$2"
   printf 'BIN=%s\n' "$2" > /tmp/dir/binfile.sh
-  printf 'teste\n' > /tmp/in
+  printf '%s\n' "${TESTE:-teste}" > /tmp/in
   : > /tmp/out
   if [[ "${3:-}" == term ]]; then
     bash "$HERE/run.sh" & local pid=$!
@@ -192,6 +238,31 @@ run_case arb-wrong-exit1.sh pl-wrong.sh; ck "árbitro antigo WRONG+exit1 -> WA" 
 echo "== TERM (TL): caminho inalterado =="
 run_case arb.sh pl-sleep.sh term;      ck "TERM -> exit 0 (TLE sai pelo tempo)" '[[ $RC == 0 ]]'
 
+RTE='[[ $RC == 3 && ! -s /tmp/out ]]'
+# os mesmos casos nos dois estados do sinal
+fim_da_conversa(){
+  echo "== WRONG EOF: a conversa acabou no meio ($1) =="
+  run_case arb-eof.sh pl-ok.sh;          ck "$1: conversa completa -> AC"                 '[[ $RC == 0 ]] && out_is "10"'
+  run_case arb-eof.sh pl-wrong.sh;       ck "$1: resposta errada -> WA"                   '[[ $RC == 0 ]] && out_is "WRONG resposta errada"'
+  run_case arb-eof.sh pl-wrong-die.sh;   ck "$1: resposta errada, e depois morreu -> WA"  '[[ $RC == 0 ]] && out_is "WRONG resposta errada"'
+  run_case arb-eof-exit1.sh pl-die.sh;   ck "$1: o árbitro saiu com 1: morreu -> RTE"     "$RTE"
+  run_case arb-eofx.sh pl-die-ja.sh;     ck "$1: 'WRONG EOFX' é um WRONG comum -> WA"     '[[ $RC == 0 ]] && out_is "WRONG EOFX 1"'
+  run_case arb-eof-so.sh pl-sai-ja.sh;   ck "$1: sem motivo, saiu com 0 -> WA com motivo" '[[ $RC == 0 ]] && out_is "WRONG o programa encerrou antes*"'
+  run_case arb-eof.sh pl-sai-ja.sh;      ck "$1: saiu com 0 -> WA com o motivo do árbitro" '[[ $RC == 0 ]] && out_is "WRONG o programa sumiu"'
+  run_case arb-eof.sh pl-die-ja.sh;      ck "$1: morreu (exit 7) -> RTE, com o motivo no log" "$RTE"' && grep -q "morreu no meio.*o programa sumiu" /tmp/stderrlog'
+  local m; for m in "${MODELOS[@]}"; do
+    TESTE="42 10"
+    run_case $m pg-ok.sh;    ck "$1: $m: acertou -> AC com o score"     '[[ $RC == 0 ]] && out_is 9'
+    run_case $m pg-erra.sh;  ck "$1: $m: gastou os palpites -> WA, mesmo morrendo depois" '[[ $RC == 0 ]] && out_is "WRONG estourou*"'
+    run_case $m pg-sai0.sh;  ck "$1: $m: saiu no meio -> WA"            '[[ $RC == 0 ]] && out_is "WRONG o programa encerrou*"'
+    run_case $m pg-die.sh;   ck "$1: $m: exit 7 no meio -> RTE"         "$RTE"
+    run_case $m pg-segv.sh;  ck "$1: $m: SIGSEGV no meio -> RTE"        "$RTE"
+    TESTE=""
+  done
+}
+fim_da_conversa "sinal normal"
+run_case arb-eof-trava.sh pl-die-ja.sh term; ck "WRONG EOF e um TERM: exit 0, o TLE sai pelo tempo" '[[ $RC == 0 ]]'
+
 echo "== quem acerta e sai sem ler a última linha =="
 run_case arb-final.sh pl-exit0.sh;     ck "sinal normal, árbitro sem proteção -> WA"  '[[ $RC == 0 ]] && out_is "WRONG o programa encerrou sem ler*"'
 run_case arb-final-ign.sh pl-exit0.sh; ck "sinal normal, árbitro com SIG_IGN -> AC"   '[[ $RC == 0 ]] && out_is "10"'
@@ -208,6 +279,7 @@ run_case arb.py pl-die.sh;             ck "py sem patch + jogador morto -> RTE (
 run_case arb.py pl-exit0.sh;           ck "py sem patch + saiu 0 -> UE (nunca AC)"     '[[ $RC == 0 ]] && [[ ! -s /tmp/out ]]'
 run_case arb-patched.py pl-die.sh;     ck "py patched: resultado MANDA (WA)"           '[[ $RC == 0 ]] && out_is "WRONG o programa encerrou sem ler*"'
 run_case arb-segv.py pl-ok.sh;         ck "árbitro SIGSEGV -> UE (out vazio)"          '[[ $RC == 0 ]] && [[ ! -s /tmp/out ]]'
+fim_da_conversa "sinal ignorado"
 
 echo; echo "passed=$pass failed=$fail"
 (( fail == 0 ))
