@@ -87,6 +87,7 @@ if [[ ! -f "$BIN" || ! -x "$BIN" || -L "$BIN" ]]; then
   # o cache fica no pacote: só vale diretório e trava de verdade, nunca um link
   [[ -L "$CACHE" || -L "$CACHE/.lock" ]] && { echo "checker-bridge: .checker-cache do pacote não pode ser um link"; exit 7; }
   mkdir -p "$CACHE" 2>/dev/null
+  [[ -d "$CACHE" ]] || { echo "checker-bridge: não deu para criar $CACHE (na jaula do comparador o pacote é somente leitura: o checker se compila antes dos testes, no compare-cage.sh prepare)"; exit 7; }
   # LOCK (fd LOCAL ao bloco — nada de `exec 9>…`, que mexeria no shell inteiro): o juiz roda
   # vários slots em paralelo e a 1ª submissão de cada um cai aqui junto; sem trava, um apagaria
   # (find -delete) o binário que o outro acabou de gravar.

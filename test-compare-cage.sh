@@ -134,6 +134,16 @@ EOF
   cmpr; ck "_ok = AC, com a mensagem" '[[ $RC == 4 ]] && grep -q "certo" "$W/log"'; ck "o checker não lê arquivo do juiz" '! grep -q LEU "$W/log"'
   echo 9 > "$W/t1-team_output"; cmpr; ck "_wa = WA, com a mensagem" '[[ $RC == 6 ]] && grep -q "esperava 7, veio 9" "$W/log"'; echo 7 > "$W/t1-team_output"
   i="$(stat -c %i "$P"/.checker-cache/checker.*)"; prep; ck "o segundo julgamento usa o binário guardado" '[[ "$i" == "$(stat -c %i "$P"/.checker-cache/checker.*)" ]]'
+  # o compare.sh não cita a ponte: quem a chama é outro script do pacote
+  rm -rf "$P/.checker-cache"; mv "$P/scripts/compare.sh" "$P/scripts/outro.sh"
+  printf '#!/bin/bash\nexec "$(dirname "$(readlink -f "$0")")/outro.sh" "$@"\n' > "$P/scripts/compare.sh"; chmod +x "$P"/scripts/*.sh
+  prep; cmpr; ck "ponte chamada por outro script do pacote: compila antes e dá AC" '[[ $RC == 4 ]] && ls "$P"/.checker-cache/checker.* >/dev/null'
+  echo 9 > "$W/t1-team_output"; cmpr; ck "…e WA" '[[ $RC == 6 ]]'; echo 7 > "$W/t1-team_output"
+  cp "$P/scripts/checker.cpp" "$W/checker.ok"; echo 'int main(){ nao compila }' > "$P/scripts/checker.cpp"; echo 'exit 4' > "$P/scripts/compare.sh"; mv "$P/scripts/outro.sh" "$W/outro.sh"
+  rm -rf "$P/.checker-cache"; prep; cmpr; ck "checker.cpp que nenhum script usa não é compilado" '[[ $RC == 4 && ! -e "$P/.checker-cache" ]]'
+  cp "$W/checker.ok" "$P/scripts/checker.cpp"; printf 'x=checker; exec "$MOJTOOLS_DIR/testlib/$x-bridge.sh" --pkg /tmp/pkg "$@"\n' > "$P/scripts/compare.sh"
+  prep; cmpr; ck "ponte sem o binário pronto: UE que diz por quê" '[[ $RC == 7 ]] && grep -q "somente leitura" "$W/log"'
+  rm -rf "$P/.checker-cache"; cp "$MT/testlib/compare-stub.sh" "$P/scripts/compare.sh"; prep
   bash "$P/scripts/compare.sh" "$W/t1-team_output" "$P/tests/output/t1" "$P/tests/input/t1" > "$W/log" 2>&1; RC=$?
   ck "à mão, fora do juiz, a ponte segue compilando e rodando" '[[ $RC == 4 ]]' ; unset MOJTOOLS_DIR
   echo 'int main(){ nao compila }' > "$P/scripts/checker.cpp"; prep; cmpr; ck "checker que não compila = UE com o erro do g++" '[[ $RC == 7 ]] && grep -q "falha ao compilar" "$W/log" && grep -q "error" "$W/log"'

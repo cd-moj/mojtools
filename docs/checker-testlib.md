@@ -173,6 +173,10 @@ muda o checksum do pacote e dispara recalibração, como qualquer mudança de `s
 O checker roda numa **jaula própria**: lê o pacote e os três arquivos, não grava neles, não tem
 rede, e tem 60 s e 2 GB por teste. Passar disso é erro de juiz (UE), nunca erro do aluno.
 
+Por isso o juiz compila o checker **antes dos testes**. Ele faz isso quando algum arquivo de `scripts/` chama a bridge:
+pode ser o próprio `compare.sh` ou outro script que o `compare.sh` chama (um conversor que confere o resultado do árbitro
+e só depois passa ao checker, por exemplo).
+
 ## Erros comuns
 
 - **Commitar o binário do checker** como `scripts/compare.sh` (o padrão antigo, ELFs de

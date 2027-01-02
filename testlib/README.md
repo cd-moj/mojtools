@@ -74,7 +74,8 @@ saída do programa e a saída esperada, para quem lê não depender só da mensa
   somente leitura, sem rede, com teto de tempo e memória. Quem compila é a ponte, **antes dos testes**
   (`checker-bridge.sh --build`), também numa jaula: com o **`g++` da rootfs** (`CAGE_ROOT`, estático)
   quando ela existe — **o caso normal num juiz** —, senão com o do host. Nos testes a ponte recebe o
-  binário pronto (`MOJ_CHECKER_BIN`). Os dois caminhos são dep DURA no `check-deps.sh`: sem nenhum, todo
+  binário pronto (`MOJ_CHECKER_BIN`). O juiz compila quando há `scripts/checker.cpp` e **algum script do
+  pacote** cita a ponte ou o `checker.cpp`: o `compare.sh` pode chamar um segundo script que chama a ponte. Os dois caminhos são dep DURA no `check-deps.sh`: sem nenhum, todo
   problema com checker daria UE.
   **No `bwrap`, tudo entra sob `/tmp`** (o `--tmpfs`) — a rootfs é `/` READ-ONLY, e bindar um
   caminho do host lá dentro faz o `bwrap` tentar criar o mountpoint na raiz RO. Mesmo padrão

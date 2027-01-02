@@ -82,9 +82,10 @@ preparar(){
   mkdir -p "$j" || return 1
   if [[ "$cmp" != "$pkg"/* ]]; then echo "compare-cage: o comparador está fora do pacote: $cmp" > "$j/erro"; return 0; fi
 
-  # O checker testlib se compila aqui (na jaula, pela ponte), antes dos testes; os testes só leem o binário.
+  # O checker testlib se compila aqui (na jaula, pela ponte), antes dos testes; os testes só leem o binário. Quem chama a
+  # ponte pode ser outro script do pacote, chamado pelo compare.sh (um interativo com checker depois do árbitro).
   bin=""
-  if [[ -f "$pkg/scripts/checker.cpp" ]] && grep -qsE 'checker-bridge|checker\.cpp' "$cmp"; then
+  if [[ -f "$pkg/scripts/checker.cpp" ]] && grep -rqsIE --exclude='*.cpp' --exclude='*.h' 'checker-bridge|checker\.cpp' "$cmp" "$pkg/scripts"; then
     if ! bin="$(MOJTOOLS_DIR="$HERE" bash "$HERE/testlib/checker-bridge.sh" --build --pkg "$pkg" 2> "$j/build.err")"; then
       { printf '%s\n' "$bin"; cat "$j/build.err"; } > "$j/erro"; return 0
     fi

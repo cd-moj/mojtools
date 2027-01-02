@@ -243,7 +243,9 @@ entrada, e um jogador que morre pode receber o `quitf(_ok, …)` do árbitro.
 - **Não há checker depois do árbitro.** O que ele escreve em `tout` é descartado. No Polygon é comum o interactor terminar
   sempre com `_ok`, gravar o resultado em `tout` e deixar o checker reprovar. Convertido sem mudança, um problema assim
   **aceita tudo**: traga a conferência do checker para o árbitro e termine com `_wa`. Se o fonte escreve em `tout` e não
-  tem nenhum `_wa` nem `_pe`, o `moj interactive` recusa (`--tout-ok` instala assim mesmo).
+  tem nenhum `_wa` nem `_pe`, o `moj interactive` recusa (`--tout-ok` instala assim mesmo). Isso vale para o compare
+  padrão: um pacote com `compare.sh` próprio pode ler o resultado do árbitro e depois chamar a bridge do checker, direto ou
+  por outro script de `scripts/`.
 - **`ans` não existe.** A saída esperada não entra na jaula, onde roda também o programa do aluno. Ler `ans` dá UE. Ponha o
   dado no próprio `tests/input/N` e leia de `inf`.
 - **Só a testlib é encontrada.** Outro cabeçalho seu (`#include "jogo.h"`) não vai para o compilador: junte no `arbitro.cpp`.
